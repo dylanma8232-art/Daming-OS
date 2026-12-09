@@ -101,10 +101,19 @@ class GrowthCoordinator:
                 if not payload.get("target_file"):
                     evidence = payload.get("source_events", [])
                     lesson = "\n".join(str(item.get("content", "")) for item in evidence[-5:]) or "Review recurring growth evidence."
+                    skill_name = f"evolution-{identifier}"
+                    skill_desc = lesson.splitlines()[0][:140]
                     payload.update({
                         "artifact_type": "skill",
-                        "target_file": f"skills/auto-generated/evolution-{identifier}/SKILL.md",
-                        "proposed_code": f"# Evolution practice {identifier}\n\n{lesson}\n",
+                        "target_file": f"skills/auto-generated/{skill_name}/SKILL.md",
+                        "proposed_code": (
+                            "---\n"
+                            f"name: {json.dumps(skill_name, ensure_ascii=False)}\n"
+                            f"description: {json.dumps(skill_desc, ensure_ascii=False)}\n"
+                            "kind: evolution-skill\n"
+                            "---\n\n"
+                            f"# Evolution practice {identifier}\n\n{lesson}\n"
+                        ),
                     })
                     self.proposals.update_payload(identifier, payload)
                     proposal = self.proposals.get(identifier)

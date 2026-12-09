@@ -144,8 +144,41 @@ class TestV2SkillAndMCPAndMuseHooks(unittest.TestCase):
                     "params": {"name": "record_growth_signal", "arguments": {"signal_type": "discovery", "content": "MCP integration works cleanly"}},
                 })
                 self.assertFalse(signal_resp["result"]["isError"])
+
+                # Self-correcting memory loop: feedback boost & forget
+                item_id = payload["memories"][0]["id"]
+                fb_resp = server.handle_request({
+                    "jsonrpc": "2.0", "id": 6, "method": "tools/call",
+                    "params": {"name": "memory_feedback", "arguments": {"item_id": item_id, "helpful": True}},
+                })
+                fb_data = json.loads(fb_resp["result"]["content"][0]["text"])
+                self.assertTrue(fb_data["updated"])
+                self.assertGreater(fb_data["q_value"], 0.5)
+
+                forget_resp = server.handle_request({
+                    "jsonrpc": "2.0", "id": 7, "method": "tools/call",
+                    "params": {"name": "memory_forget", "arguments": {"item_id": item_id}},
+                })
+                forget_data = json.loads(forget_resp["result"]["content"][0]["text"])
+                self.assertTrue(forget_data["forgotten"])
             finally:
                 server.close()
+
+    def test_yaml_skill_passes_deployment_validator_and_verifier(self):
+        from daming_os.growth.deployment import SyntaxVerifier, WorkspaceProposalValidator
+        with tempfile.TemporaryDirectory() as tmp:
+            validator = WorkspaceProposalValidator(tmp)
+            verifier = SyntaxVerifier()
+            proposal = {
+                "id": "evo-yaml-1",
+                "payload": {
+                    "artifact_type": "skill",
+                    "target_file": "skills/auto-generated/evo-yaml-1/SKILL.md",
+                    "proposed_code": "---\nname: \"evo-yaml-1\"\ndescription: \"test\"\n---\n\n# Evolved Skill\n\nAlways verify.\n",
+                },
+            }
+            validator.validate(proposal)
+            self.assertTrue(verifier.verify(proposal))
 
     def test_muse_declarative_hooks_and_manifest(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -103,13 +103,31 @@ class HardenedSemanticCache:
             return {"l1_cache": {}, "l2_cache": {}}
 
     def _save_state(self, state: Dict[str, Any]):
+        import tempfile
         try:
-            with open(self.cache_file, 'w', encoding='utf-8') as f:
-                _flock(f, exclusive=True)
+            parent = os.path.dirname(os.path.abspath(self.cache_file))
+            os.makedirs(parent, exist_ok=True)
+            with tempfile.NamedTemporaryFile(
+                mode='w',
+                encoding='utf-8',
+                dir=parent,
+                prefix=".semantic-cache.",
+                suffix=".tmp",
+                delete=False,
+            ) as tmp:
+                tmp_path = tmp.name
                 try:
-                    json.dump(state, f, ensure_ascii=False, indent=2)
-                finally:
-                    _funlock(f)
+                    json.dump(state, tmp, ensure_ascii=False, indent=2)
+                    tmp.flush()
+                    os.fsync(tmp.fileno())
+                except Exception:
+                    tmp.close()
+                    try:
+                        os.unlink(tmp_path)
+                    except OSError:
+                        pass
+                    raise
+            os.replace(tmp_path, self.cache_file)
             self._in_memory_state = state
             self._last_mtime = os.path.getmtime(self.cache_file)
         except Exception as e:

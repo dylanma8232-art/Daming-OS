@@ -170,6 +170,55 @@ class HardenedSQLiteManager:
             logger.warning(f"Failed to get items meta: {e}")
         return {}
 
+    def update_item_qvalue(self, item_id: str, delta: float) -> Optional[float]:
+        """Reinforce or penalize a memory item's utility Q-value in [0.05, 1.0]."""
+        try:
+            with closing(self._get_connection()) as conn:
+                cursor = conn.cursor()
+                cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='items'")
+                if not cursor.fetchone():
+                    return None
+                cursor.execute("SELECT metadata_json FROM items WHERE item_id = ?", (item_id,))
+                row = cursor.fetchone()
+                if not row:
+                    return None
+                try:
+                    metadata = json.loads(row["metadata_json"] or "{}")
+                except (ValueError, TypeError):
+                    metadata = {}
+                current = float(metadata.get("q_value", 0.5))
+                updated = round(max(0.05, min(1.0, current + float(delta))), 4)
+                metadata["q_value"] = updated
+                metadata["feedback_count"] = int(metadata.get("feedback_count", 0)) + 1
+                cursor.execute(
+                    "UPDATE items SET metadata_json = ? WHERE item_id = ?",
+                    (json.dumps(metadata, ensure_ascii=False), item_id),
+                )
+                conn.commit()
+                return updated
+        except Exception as exc:
+            logger.warning("Failed to update q_value for %s: %s", item_id, exc)
+            return None
+
+    def forget_item(self, item_id: str) -> bool:
+        """Delete an outdated or contradicted memory from items and FTS5 index."""
+        try:
+            with closing(self._get_connection()) as conn:
+                cursor = conn.cursor()
+                cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='items'")
+                if not cursor.fetchone():
+                    return False
+                cursor.execute("DELETE FROM items WHERE item_id = ?", (item_id,))
+                deleted = cursor.rowcount > 0
+                cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='memory_fts'")
+                if cursor.fetchone():
+                    cursor.execute("DELETE FROM memory_fts WHERE item_id = ?", (item_id,))
+                conn.commit()
+                return deleted
+        except Exception as exc:
+            logger.warning("Failed to forget item %s: %s", item_id, exc)
+            return False
+
 def _extract_search_terms(query: str) -> List[str]:
     """Extract ASCII words and CJK bigrams for zero-dependency multilingual search."""
     cleaned = re.sub(r"^scope:[^\n]*\n", "", query)

@@ -45,14 +45,37 @@ def vector_search(query: str, query_vector: List[float], db_path: str, top_k: in
 
 def _upsert_local_fallback(item_id: str, content: str, vector: List[float], db_path: str,
                           metadata: Optional[Dict[str, Any]]) -> bool:
-    """在 LanceDB 不可用或写入失败时，把向量写入本地 fallback-vectors.json。"""
+    """在 LanceDB 不可用或写入失败时，原子写入本地 fallback-vectors.json。"""
+    import os
+    import tempfile
     try:
-        directory = Path(db_path); directory.mkdir(parents=True, exist_ok=True)
+        directory = Path(db_path)
+        directory.mkdir(parents=True, exist_ok=True)
         path = directory / "fallback-vectors.json"
         rows = json.loads(path.read_text(encoding="utf-8")) if path.exists() else []
         rows = [row for row in rows if row.get("item_id") != item_id]
         rows.append({"item_id": item_id, "text": content, "vector": vector, **(metadata or {})})
-        path.write_text(json.dumps(rows, ensure_ascii=False), encoding="utf-8")
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            dir=str(directory),
+            prefix=".fallback-vectors.",
+            suffix=".tmp",
+            delete=False,
+        ) as tmp:
+            tmp_path = tmp.name
+            try:
+                json.dump(rows, tmp, ensure_ascii=False)
+                tmp.flush()
+                os.fsync(tmp.fileno())
+            except Exception:
+                tmp.close()
+                try:
+                    os.unlink(tmp_path)
+                except OSError:
+                    pass
+                raise
+        os.replace(tmp_path, path)
         return True
     except (OSError, ValueError, TypeError) as fallback_exc:
         logger.warning("Local vector fallback upsert failed: %s", fallback_exc)

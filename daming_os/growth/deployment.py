@@ -15,6 +15,20 @@ from .sandbox import SandboxGate
 from ..memory.extended import PathScopedRules
 
 
+def _is_valid_skill_markdown(source: str) -> bool:
+    """Accept standard YAML frontmatter SKILL.md or plain Markdown heading."""
+    stripped = source.lstrip()
+    if stripped.startswith("#"):
+        return True
+    if stripped.startswith("---\n") or stripped.startswith("---\r\n"):
+        lines = stripped.splitlines()
+        for idx in range(1, len(lines)):
+            if lines[idx].strip() == "---":
+                body = "\n".join(lines[idx + 1:]).lstrip()
+                return body.startswith("#")
+    return False
+
+
 class WorkspaceProposalValidator:
     """AST and smoke-test validation for an explicit workspace file proposal."""
     def __init__(self, workspace: str, sandbox: Optional[SandboxGate] = None,
@@ -45,8 +59,8 @@ class WorkspaceProposalValidator:
         if proposal["payload"].get("artifact_type") == "skill":
             if path.name != "SKILL.md":
                 raise ValueError("skill artifact must be stored as SKILL.md")
-            if not source.lstrip().startswith("#"):
-                raise ValueError("skill artifact requires a Markdown heading")
+            if not _is_valid_skill_markdown(source):
+                raise ValueError("skill artifact requires a Markdown heading (optionally preceded by YAML frontmatter)")
             return
         safe, evidence = self.sandbox.validate_ast(source)
         if not safe:
@@ -112,7 +126,7 @@ class SyntaxVerifier:
         if not isinstance(target, str) or not isinstance(source, str):
             return False
         if proposal["payload"].get("artifact_type") == "skill":
-            return target.endswith("/SKILL.md") and source.lstrip().startswith("#")
+            return target.endswith("/SKILL.md") and _is_valid_skill_markdown(source)
         try:
             ast.parse(source)
             return True

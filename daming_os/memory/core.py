@@ -400,3 +400,18 @@ class MemorySystem:
         if promoted:
             self.cache.clear()
         return promoted
+
+    def feedback(self, item_id: str, *, helpful: bool = True) -> Optional[float]:
+        """Reinforce useful memories or down-rank unhelpful ones for future recall."""
+        delta = 0.1 if helpful else -0.15
+        updated = self.sqlite_manager.update_item_qvalue(item_id, delta)
+        if updated is not None:
+            self.cache.clear()
+        return updated
+
+    def forget(self, item_id: str) -> bool:
+        """Remove an outdated or superseded memory so the agent stops repeating stale facts."""
+        removed = self.sqlite_manager.forget_item(item_id)
+        if removed:
+            self.cache.clear()
+        return removed

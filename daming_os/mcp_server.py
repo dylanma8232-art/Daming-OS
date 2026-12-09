@@ -117,6 +117,29 @@ TOOLS: List[Dict[str, Any]] = [
             "required": ["name"],
         },
     },
+    {
+        "name": "memory_feedback",
+        "description": "Reinforce a helpful memory (higher future ranking) or penalize an unhelpful one.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "item_id": {"type": "string", "description": "Memory item ID returned by memory_recall"},
+                "helpful": {"type": "boolean", "default": True},
+            },
+            "required": ["item_id"],
+        },
+    },
+    {
+        "name": "memory_forget",
+        "description": "Forget an outdated or contradicted memory so the agent stops repeating stale facts.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "item_id": {"type": "string", "description": "Memory item ID to remove"},
+            },
+            "required": ["item_id"],
+        },
+    },
 ]
 
 
@@ -208,6 +231,21 @@ class DamingMCPServer:
                 return {"found": False, "name": skill_name}
             self.runtime.skill_usage.record(skill_name, "mcp_loaded")
             return {"found": True, "name": skill.name, "path": str(skill.path), "body": skill.body}
+
+        if name == "memory_feedback":
+            item_id = str(args.get("item_id", "")).strip()
+            if not item_id:
+                raise ValueError("item_id is required")
+            helpful = bool(args.get("helpful", True))
+            q_value = self.runtime.adapter.memory.feedback(item_id, helpful=helpful)
+            return {"updated": q_value is not None, "item_id": item_id, "q_value": q_value}
+
+        if name == "memory_forget":
+            item_id = str(args.get("item_id", "")).strip()
+            if not item_id:
+                raise ValueError("item_id is required")
+            removed = self.runtime.adapter.memory.forget(item_id)
+            return {"forgotten": removed, "item_id": item_id}
 
         raise KeyError(f"Unknown MCP tool: {name}")
 

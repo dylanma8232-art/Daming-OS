@@ -2,7 +2,7 @@
 
 # Daming-OS (`Daming-OS`)
 
-**Local-First Persistent Memory, Anti-Compaction Recall & Self-Evolving Skill OS for Muse Code, OpenClaw, Claude Code & MCP Agents**
+**Local-First Persistent Memory, Self-Correcting Recall & Self-Evolving Skill OS for Muse, MuseBot, OpenClaw & MCP Agents**
 
 <p>
   <a href="README.md"><img alt="Language: 简体中文" src="https://img.shields.io/badge/语言-简体中文-c8521b?style=flat-square"></a>
@@ -16,12 +16,12 @@
 
 <p>
   <b>Host-Neutral · Local-First</b>&nbsp;
-  <img alt="Muse Code" src="https://img.shields.io/badge/Muse_Code-0064E0?style=flat-square">
+  <img alt="Muse" src="https://img.shields.io/badge/Muse-0064E0?style=flat-square">
+  <img alt="MuseBot" src="https://img.shields.io/badge/MuseBot-1D4ED8?style=flat-square">
   <img alt="OpenClaw" src="https://img.shields.io/badge/OpenClaw-DC2626?style=flat-square">
-  <img alt="Claude Code" src="https://img.shields.io/badge/Claude_Code-D97757?style=flat-square&logo=claude&logoColor=white">
-  <img alt="Codex" src="https://img.shields.io/badge/Codex-18181B?style=flat-square">
+  <img alt="Claude Agents" src="https://img.shields.io/badge/Claude_Agents-D97757?style=flat-square&logo=claude&logoColor=white">
   <img alt="MCP Server" src="https://img.shields.io/badge/MCP_Server-2563EB?style=flat-square">
-  <img alt="Custom Python Agents" src="https://img.shields.io/badge/Python_Agents-3776AB?style=flat-square&logo=python&logoColor=white">
+  <img alt="Custom Python Agents" src="https://img.shields.io/badge/Python_Bots-3776AB?style=flat-square&logo=python&logoColor=white">
 </p>
 
 [Why Daming-OS](#why-daming-os) · [30-Second Setup](#30-second-setup-for-muse-code--openclaw--mcp) · [Architecture](#dual-loop-architecture) · [CLI Reference](#cli-reference) · [Changelog](CHANGELOG.md)
@@ -32,21 +32,21 @@
 
 ## Why Daming-OS
 
-Running autonomous agents like **Muse Code**, **OpenClaw**, or **Claude Code** on long-horizon projects hits three recurring failure modes:
+Running personal AI bots like **Muse**, **MuseBot**, or **OpenClaw** on long-horizon tasks hits three recurring failure modes:
 
 - **Cross-session amnesia & post-compaction drift**: Decisions and project constraints vanish when you open a new session or after context compaction.
 - **Repeated mistakes with no skill compounding**: Tool failures loop in-place instead of distilling verified lessons into reusable `SKILL.md` workflows.
 - **Cloud lock-in for memory**: SaaS memory plugins push private project history to external clouds and lock you into one vendor.
 
-**`Daming-OS v2.0`**—battle-tested on OpenClaw for months of continuous long-term memory—brings a **zero-core-dependency, 100% local** Active Memory MCP server, declarative lifecycle hooks (`.muse-plugin/plugin.json` & `.muse/hooks.json`), and OTP-gated self-evolution loop to **Muse Code, OpenClaw, Claude Code, Codex, and custom Python agents**.
+**`Daming-OS v2.0`**—battle-tested on OpenClaw for months of continuous long-term memory—brings a **zero-core-dependency, 100% local** Active Memory MCP server (with self-correcting `memory_feedback` & `memory_forget`), declarative lifecycle hooks, and OTP-gated self-evolution loop to **Muse, MuseBot, OpenClaw, and custom Python AI bots**.
 
 ---
 
-## 30-Second Setup for Muse Code / OpenClaw / MCP
+## 30-Second Setup for Muse / MuseBot / OpenClaw / MCP
 
-### Easiest Way: Send One Sentence to Your AI Agent
+### Easiest Way: Send One Sentence to Your AI Bot
 
-Paste this prompt into **Muse Code / OpenClaw / Claude Code / Codex** and let the agent install and verify everything for you:
+Paste this prompt into **Muse / MuseBot / OpenClaw / Claude** and let the agent install and verify everything for you:
 
 ```text
 Read https://github.com/dylanma8232-art/Daming-OS and install/configure Daming-OS for this environment (initialize local .daming memory state, configure MCP and lifecycle hooks), then run daming-os doctor to verify and report the result.
@@ -61,7 +61,7 @@ daming-os mcp-config --target muse --dir ./.daming
 ```
 
 Paste the generated `mcpServers` and `hooks` block into `~/.config/muse/settings.json` (or use the bundled [`.muse-plugin/plugin.json`](.muse-plugin/plugin.json) and [`.muse/hooks.json`](.muse/hooks.json)):
-- **Active Memory MCP tools**: `memory_recall`, `memory_store`, `memory_graph`, `record_growth_signal`, `list_skills`, `get_skill`.
+- **Active Memory MCP tools**: `memory_recall`, `memory_store`, `memory_feedback`, `memory_forget`, `memory_graph`, `record_growth_signal`, `list_skills`, `get_skill`.
 - **Anti-compaction hooks**: `SessionStart` re-injects cross-session memory and evolved rules via `hookSpecificOutput.additionalContext`; `PostToolUse` records tool failures as GEP growth signals; `Stop` persists and indexes new turn knowledge immediately.
 
 Also supports `daming-os mcp-config --target openclaw | claude-code | codex`.
