@@ -207,6 +207,24 @@ class TestV2SkillAndMCPAndMuseHooks(unittest.TestCase):
                 "tool_response": {"exit_code": 1, "stderr": "ModuleNotFoundError: foo"},
             })
             self.assertTrue(tool_res["signal_recorded"])
+            self.assertTrue(tool_res["mistake_remembered"])
+
+            # A second similar failure across separate CLI invocations triggers self-evolution
+            tool_res_2 = run_hook_event(tmp, "PostToolUse", {
+                "agent_id": "muse-project",
+                "session_id": "s-3",
+                "tool_name": "shell",
+                "tool_response": {"exit_code": 1, "stderr": "ModuleNotFoundError: foo missing in venv"},
+            })
+            self.assertGreaterEqual(tool_res_2["evolved_experiences"], 1)
+
+            # New session automatically remembers the past mistake
+            next_start = run_hook_event(tmp, "SessionStart", {
+                "agent_id": "muse-project",
+                "session_id": "s-4",
+                "prompt": "ModuleNotFoundError foo",
+            })
+            self.assertIn("Past Mistake", next_start["hookSpecificOutput"]["additionalContext"])
 
             cfg = generate_mcp_config("muse", tmp)
             self.assertEqual(cfg["target"], "muse")

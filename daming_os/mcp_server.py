@@ -209,14 +209,28 @@ class DamingMCPServer:
             content = str(args.get("content", "")).strip()
             if not content:
                 raise ValueError("content is required")
+            agent_id = str(args.get("agent_id") or self.default_agent_id)
+            session_id = str(args.get("session_id") or "mcp-session")
+            tenant_id = args.get("tenant_id")
             context = AgentContext(
-                agent_id=str(args.get("agent_id") or self.default_agent_id),
-                session_id=str(args.get("session_id") or "mcp-session"),
-                tenant_id=args.get("tenant_id"),
+                agent_id=agent_id,
+                session_id=session_id,
+                tenant_id=tenant_id,
                 metadata={"source": "mcp"},
             )
             self.runtime.adapter.record_signal(signal_type, content, context)
-            return {"recorded": True, "signal_type": signal_type}
+            mistake_remembered = False
+            if signal_type in {"task_failure", "system_error", "rule_violation"}:
+                scope = MemoryScope(tenant_id=tenant_id, agent_id=agent_id, session_id=session_id)
+                self.runtime.adapter.memory.store(
+                    f"[Past Mistake / Guardrail] ({signal_type}) {content[:800]}",
+                    metadata={"category": "error_lesson", "importance": 0.85, "source": "mcp"},
+                    session_key=session_id,
+                    scope=scope,
+                )
+                self.runtime.adapter.memory.promote_pending_memories()
+                mistake_remembered = True
+            return {"recorded": True, "signal_type": signal_type, "mistake_remembered": mistake_remembered}
 
         if name == "list_skills":
             names = self.runtime.skills.discover()

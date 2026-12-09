@@ -93,7 +93,39 @@ def run_hook_event(workspace: str, event: str, payload: Optional[Dict[str, Any]]
                                    metadata={"tool_name": tool_name, "source": "hook"})
                 detail = f"[{tool_name}] {tool_error or f'exit_code={exit_code}'}"
                 runtime.adapter.record_signal("task_failure", detail[:1000], ctx)
-                return {"ok": True, "event": event, "signal_recorded": True, "tool": tool_name}
+
+                # Immediately persist the mistake as a high-importance lesson so
+                # future sessions remember what went wrong and avoid repeating it.
+                scope = MemoryScope(tenant_id=tenant_id, agent_id=agent_id, session_id=session_id)
+                mistake_text = f"[Past Mistake / Guardrail] Tool {tool_name} failed: {detail[:800]}"
+                runtime.adapter.memory.store(
+                    mistake_text,
+                    metadata={"category": "error_lesson", "importance": 0.85, "tool_name": tool_name, "source": "hook"},
+                    session_key=session_id,
+                    scope=scope,
+                )
+                runtime.adapter.memory.promote_pending_memories()
+
+                # Cross-process self-evolution: reconcile recent events so repeated
+                # mistakes across separate hook invocations trigger evolution immediately.
+                reconciled = runtime._reconcile_gep()
+                recent_failures = [
+                    ev for ev in runtime._events(1)
+                    if ev.get("log_type") in {"task_failure", "system_error", "rule_violation"}
+                ]
+                evolved_experiences = 0
+                if len(recent_failures) >= 2:
+                    extracted = runtime.growth_pipeline.extract(recent_failures)
+                    evolved_experiences = len(extracted.get("experiences", []))
+                return {
+                    "ok": True,
+                    "event": event,
+                    "signal_recorded": True,
+                    "mistake_remembered": True,
+                    "reconciled": reconciled.get("replayed", 0),
+                    "evolved_experiences": evolved_experiences,
+                    "tool": tool_name,
+                }
             return {"ok": True, "event": event, "signal_recorded": False, "tool": tool_name}
 
         # Stop event: capture turn summary / final output into durable memory
