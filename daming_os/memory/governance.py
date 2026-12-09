@@ -44,7 +44,7 @@ class MemoryScope:
 @dataclass(frozen=True)
 class MemoryPolicy:
     """Portable memory governance, independent of a model or agent host."""
-    default_ttl_days: Optional[int] = 90
+    default_ttl_days: Optional[int] = None
     redact_secrets: bool = True
     max_content_chars: int = 12_000
     protected_metadata_keys: Tuple[str, ...] = ("tenant_id", "agent_id", "session_id")

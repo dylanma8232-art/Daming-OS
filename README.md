@@ -2,81 +2,93 @@
 
 # 大明 AI 记忆成长系统 (`Daming-OS`)
 
-**让你的 AI 越用越聪明 —— 给任意智能体装上长期记忆、防烧钱预算控制与自动排错自救能力**
+**给 Muse Code / OpenClaw / Claude Code 装上 100% 本地长期记忆、抗压缩失忆与自进化大脑**
 
 <p>
-  <a href="README.md"><img alt="简体中文" src="https://img.shields.io/badge/语言-简体中文-c8521b?style=flat-square"></a>
-  <a href="README_EN.md"><img alt="English" src="https://img.shields.io/badge/Language-English-2b2927?style=flat-square"></a>
+  <a href="README.md"><img alt="语言: 简体中文" src="https://img.shields.io/badge/语言-简体中文-c8521b?style=flat-square"></a>
+  <a href="README_EN.md"><img alt="文档: English" src="https://img.shields.io/badge/文档-English-2b2927?style=flat-square"></a>
   <a href="https://github.com/dylanma8232-art/Daming-OS/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/dylanma8232-art/Daming-OS?display_name=tag&style=flat-square"></a>
   <a href="setup.py"><img alt="Python 3.9+" src="https://img.shields.io/badge/Python-3.9%2B-3776ab?style=flat-square"></a>
   <a href="setup.py"><img alt="零第三方核心依赖" src="https://img.shields.io/badge/核心依赖-零第三方库-2e7d32?style=flat-square"></a>
+  <a href="#30-秒接入-muse-code--openclaw--mcp"><img alt="MCP Native" src="https://img.shields.io/badge/MCP-原生支持-18181B?style=flat-square"></a>
   <a href="LICENSE"><img alt="许可证: CC BY-NC-SA 4.0" src="https://img.shields.io/badge/License-CC_BY--NC--SA_4.0-b45309?style=flat-square"></a>
 </p>
 
 <p>
-  <b>宿主中立 · 无缝桥接</b>&nbsp;
-  <img alt="OpenClaw" src="https://img.shields.io/badge/OpenClaw-18181B?style=flat-square">
+  <b>跨宿主通用 · 本地优先</b>&nbsp;
+  <img alt="Muse Code" src="https://img.shields.io/badge/Muse_Code-0064E0?style=flat-square">
+  <img alt="OpenClaw" src="https://img.shields.io/badge/OpenClaw-DC2626?style=flat-square">
+  <img alt="Claude Code" src="https://img.shields.io/badge/Claude_Code-D97757?style=flat-square&logo=claude&logoColor=white">
   <img alt="Codex" src="https://img.shields.io/badge/Codex-18181B?style=flat-square">
-  <img alt="Claude Agents" src="https://img.shields.io/badge/Claude_Agents-D97757?style=flat-square&logo=claude&logoColor=white">
-  <img alt="LangGraph" src="https://img.shields.io/badge/LangGraph-27272A?style=flat-square">
+  <img alt="MCP Server" src="https://img.shields.io/badge/MCP_Server-2563EB?style=flat-square">
   <img alt="Custom Python Agents" src="https://img.shields.io/badge/自研_Python_Agent-3776AB?style=flat-square&logo=python&logoColor=white">
 </p>
 
-[解决什么问题](#解决什么问题) · [30 秒无侵入接入](#30-秒无侵入接入) · [双闭环架构全景](#双闭环架构全景) · [四种接入模式](#四种接入模式) · [CLI 运维命令速查](#cli-运维命令速查) · [更新日志](CHANGELOG.md)
+[为什么需要它](#为什么需要它) · [30 秒接入 Muse Code / OpenClaw / MCP](#30-秒接入-muse-code--openclaw--mcp) · [双闭环架构全景](#双闭环架构全景) · [对比云端记忆插件](#对比云端记忆插件) · [CLI 运维命令速查](#cli-运维命令速查) · [更新日志](CHANGELOG.md)
 
 </div>
 
 ---
 
-## 解决什么问题
+## 为什么需要它
 
-把自主智能体直接放到真实生产或高权限环境里「裸奔」，通常会撞上三类结构性故障：
+无论是刚上手 **Muse Code**，还是长期在本地跑 **OpenClaw（龙虾）**、**Claude Code** 或自研 Agent，只要进入真实长周期干活，很快都会撞上三个“越用越笨”的硬伤：
 
-- **上下文爆仓与账单失控**：多轮历史、工具回执与嵌套记忆无限膨胀，几轮之后要不撞上上下文窗口上限崩溃，要不把 API 预算烧穿。
-- **自修改与动态执行越权**：缺乏独立编译沙箱与静态审计就直接执行 Agent 生成的补丁，极易触发危险导入或文件系统反射篡改。
-- **报错死循环与重复踩坑**：遇到运行时异常只会在当前窗口盲目重试，既留不下负反馈教训，也无法把跑通的成功经验沉淀成可复用技能。
+- **换会话就失忆、上下文一压缩就忘规矩**：昨天刚定好的架构约束、踩过的排错坑，今天新开窗口或长对话触发压缩后，AI 又像刚入职一样重头犯错。
+- **报错死循环、经验留不下来**：工具报错只会原地盲目重试，踩过的坑无法沉淀成可复用的标准 `SKILL.md`，下次遇到同类问题继续交学费。
+- **云端记忆插件不可控、换模型记忆就丢**：把核心项目记忆交给云端 SaaS 既怕隐私泄露，又被单一平台锁死。
 
-**`Daming-OS`** 是一套**核心包零第三方依赖、不绑定任何特定框架**的智能体记忆与自愈运行底座。通过标准生命周期契约（`before_turn` / `after_turn` / `error`），任意 Python Agent 在 1 分钟内即可接入**冷温热三层记忆 + 知识图谱扩散**与**静态沙箱安检 + 冷备回滚自愈**双闭环。
+**`Daming-OS v2.0`** 最初为 **OpenClaw** 长期实战打磨（已稳定运行半年以上，数月前的记忆随时可找回），现已全面升级为 **面向 Muse Code、OpenClaw、Claude Code 与任意 MCP Agent 的本地记忆与自进化底座**——核心包**零第三方依赖**，既支持 **MCP + 声明式 Hooks 零侵入挂载**，也保留完整的 Python 运行时接入能力。
 
 ---
 
-## 30 秒无侵入接入
+## 30 秒接入 Muse Code / OpenClaw / MCP
 
-核心包仅依赖 Python 标准库（`Python >= 3.9`）。在现有 Agent 项目根目录执行：
+### 最懒办法：直接发给你的 AI，让它自己装
+
+把下面这句话直接复制发给 **Muse Code / OpenClaw / Claude Code / Codex**，AI 会自动帮你装好并完成体检：
+
+```text
+请阅读 https://github.com/dylanma8232-art/Daming-OS ，按文档为我安装并配置 Daming-OS（初始化本地 .daming 记忆目录、挂载 MCP 与生命周期 Hooks），完成后运行 daming-os doctor 验证并告诉我结果。
+```
+
+### 方式 1：手动为 Muse Code / OpenClaw / Claude Code 配置（零改代码）
+
+安装核心包（仅依赖 Python 3.9+ 标准库）：
 
 ```bash
 pip install "daming-os @ git+https://github.com/dylanma8232-art/Daming-OS.git"
-daming-os install --host-dir .
+daming-os init --dir ./.daming --integration muse
+daming-os mcp-config --target muse --dir ./.daming
 ```
 
-`install` 命令会在不改动宿主原有 Prompt 与密钥文件的前提下完成四件事：
-1. 生成隔离状态目录 `.daming/` 与防隐私泄露的 `.daming/.gitignore`；
-2. 绑定宿主专属稳定 `agent_id`；
-3. 生成开箱即用的懒加载桥接层 `daming_bootstrap.py`；
-4. 现场跑通一次 **「热捕获 → 记忆整合 → 检索召回」** 端到端冒烟自检。
+将输出的 `mcpServers` 与 `hooks` 片段粘贴进 `~/.config/muse/settings.json`（或直接复用仓库内置的 [`.muse-plugin/plugin.json`](.muse-plugin/plugin.json) 与 [`.muse/hooks.json`](.muse/hooks.json)），即可立刻获得：
+1. **主动记忆 MCP 工具（Active Memory）**：Agent 按需调用 `memory_recall`、`memory_store`、`memory_graph`、`record_growth_signal`、`list_skills`、`get_skill`；
+2. **抗压缩失忆 Hook（`SessionStart`）**：新会话启动或长对话压缩后，自动把跨会话长期记忆与演化规则通过 `additionalContext` 注入上下文；
+3. **自动捕获与排错 Hook（`PostToolUse` / `Stop`）**：工具报错自动记入 GEP 自进化信号，对话结束自动沉淀长期记忆并即时可搜。
 
-在你的 Agent 主循环中**三行挂载**：
+> 同样支持一键生成其他宿主配置：`daming-os mcp-config --target openclaw` / `claude-code` / `codex`。
+
+### 方式 2：自研 Python Agent 三行挂载
+
+```bash
+daming-os install --host-dir .
+```
 
 ```python
 from daming_bootstrap import daming
 
 session_id = daming.new_session_id()
 ctx = daming.before_turn("检索上次确认的发布门禁约束", session_id=session_id)
-# 运行宿主自身的模型与工具调用，可按需将 ctx["daming_memories"] 注入上下文
+# 运行宿主模型与工具调用，按需将 ctx["daming_memories"] 注入上下文
 daming.after_turn("检索上次确认的发布门禁约束", "已按约束核验通过。", session_id=session_id)
-```
-
-若宿主支持统一 Hook 注册接口，一行即可接管完整生命周期：
-
-```python
-daming.install_hooks(agent.register_hook)
 ```
 
 ---
 
 ## 双闭环架构全景
 
-Daming-OS 并非拼凑的独立插件，而是通过统一事件总线将 **记忆系统 3.0** 与 **成长自愈系统 2.0** 串成闭环——已验证的自愈经验会即时回写至记忆库、知识图谱与标准 `SKILL.md` 技能目录：
+Daming-OS 通过统一事件总线将 **记忆系统 3.0** 与 **成长自愈系统 2.0** 串成闭环——跨会话记忆即时可搜、中文检索零依赖开箱即用，已验证的排错经验自动蒸馏为 Muse Code / OpenClaw 通用的标准 YAML `SKILL.md`：
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/architecture-zh-dark.png">
@@ -84,60 +96,35 @@ Daming-OS 并非拼凑的独立插件，而是通过统一事件总线将 **记�
   <img alt="Daming-OS 记忆系统 3.0 与成长自愈系统 2.0 双闭环架构图" src="assets/architecture-zh-dark.png" width="100%">
 </picture>
 
-| 核心子系统 | 关键能力模块 | 工程实现与边界保障 |
+| 核心子系统 | 关键能力模块 | v2.0 工程实现与边界保障 |
 |---|---|---|
-| **记忆系统 3.0** | **Hot → Warm → Glacier 三层架构** | 文件锁 + 两级热缓存微秒级读取；SQLite FTS5 稀疏检索 + 可选语义向量混合召回；夜间整合与 Glacier 无损冷归档恢复 |
-| **知识图谱扩散** | **统一 `wiki_edges` 动态权重图** | 按关系边动态赋权（`depends_on=1.0` / `causes=0.9` / `extends=0.8`）执行图激活扩散；支持 Bitable 拉取合并双向同步 |
-| **防爆仓预算网关** | **反嵌套清洗 + 滑动窗口截断** | 自动剥离历史 `<MemoryHint>` 标签防递归套娃；启发式拼接最近 3 轮有效意图；执行物理字符上限硬截断 |
-| **静态安检门与沙箱** | **编译检查 + AST 静态审计** | 在隔离沙箱内对候选补丁做语法编译、AST 危险节点拦截与冒烟测试，默认阻断越权导入与反射写入 |
-| **成长与自愈 2.0** | **五类 GEP 信号 + 红蓝白博弈** | 指数衰减窗口评估重复异常，触发红蓝白多视角审议合成补丁；高频有效经验自动蒸馏为标准 `SKILL.md` 懒加载 |
-| **可恢复演化状态机** | **一次性 OTP 审批 + 冷备回滚** | 严格遵循 `proposed → validated → approved → deployed → verified/rolled_back`，部署前自动冷备，校验失败毫秒级原子回滚 |
-| **多租户与凭据治理** | **作用域隔离 + 敏感信息脱敏** | 写入前自动清洗密钥/Token，强制绑定 `tenant / agent / session` 作用域，严防跨会话串味与未隔离数据读取 |
+| **Active Memory MCP** | **零依赖 stdio MCP Server** | 原生暴露 6 个标准 MCP 工具（记忆召回/写入/图谱/成长信号/技能懒加载），无需改宿主源码 |
+| **Muse / Claude Hooks** | **`SessionStart` / `PostToolUse` / `Stop`** | 会话启动与压缩后自动重注入长期记忆；工具报错自动入队 GEP；每轮结束自动沉淀经验 |
+| **记忆系统 3.0** | **Hot → Warm → Glacier 三层架构** | 默认**跨会话长期召回**与**写入即刻可搜**；SQLite FTS5 + 零依赖中文 bigram 检索 + 可选向量混合召回；支持 Glacier 无损归档 |
+| **知识图谱扩散** | **统一 `wiki_edges` 动态权重图** | 按关系边动态赋权（`depends_on=1.0` / `causes=0.9` / `extends=0.8`）执行激活扩散，支持双向同步 |
+| **成长与自愈 2.0** | **五类 GEP 信号 + 标准 `SKILL.md` 蒸馏** | 指数衰减评估重复异常，红蓝白三方审议合成补丁；高频经验自动蒸馏为标准 YAML `SKILL.md` 供 Muse/OpenClaw 直接导入 |
+| **安全演化与脱敏** | **AST 沙箱 + 一次性 OTP + 冷备回滚** | 写入前自动脱敏密钥/Token；自修改提案必须经沙箱校验 + 一次性 OTP 放行，校验失败原子回滚 |
 
 ---
 
-## 四种接入模式
+## 对比云端记忆插件
 
-### 1. 显式多租户适配器（`DamingAdapter`）
+| 能力维度 | 裸跑 Muse Code / OpenClaw | 云端记忆插件（如 SaaS 类） | **Daming-OS v2.0** |
+|---|---|---|---|
+| **数据隐私与可控性** | 仅当前窗口，易失忆 | 记忆上传第三方云端 | **100% 本地 SQLite + Markdown + Git 可管** |
+| **跨会话 / 抗压缩失忆** | 压缩后易忘长期约束 | 支持记忆检索 | **跨会话默认召回 + `SessionStart` 自动重注入** |
+| **报错自愈与技能沉淀** | 无 | 仅记忆，无自进化 | **GEP 信号聚类 + 自动蒸馏标准 `SKILL.md` + OTP 审批** |
+| **零依赖中文检索** | 依赖宿主模型 | 依赖云端 API | **内置 CJK bigram 稀疏 + 本地向量混合召回** |
+| **多宿主通用** | 绑定单一工具 | 部分支持 | **Muse Code / OpenClaw / Claude Code / Codex / Python 通用** |
 
-适合 SaaS 多租户或微服务形态的 Agent 编排层：
+---
 
-```python
-from daming_os import AgentContext, DamingAdapter
+## 按需扩展与高级模式
 
-adapter = DamingAdapter()
-context = AgentContext(
-    agent_id="release-auditor",
-    session_id="session-42",
-    tenant_id="team-core",
-    metadata={"trace_id": "req-9812"},
-)
+<details>
+<summary>展开查看：语义向量扩展、常驻调度器与多租户适配器</summary>
 
-memories = adapter.before_turn("核对数据库迁移回滚预案", context)
-# 执行宿主模型推理与工具链
-adapter.after_turn("核对数据库迁移回滚预案", "回滚预案已确认。", context)
-```
-
-### 2. 独立常驻运行时与自动维护调度（`DamingRuntime`）
-
-内置持久化 `Scheduler`，无需依赖外部系统 `cron`：
-
-```python
-from daming_os import DamingRuntime
-
-runtime = DamingRuntime("./.daming", skill_dirs=["./skills"])
-runtime.hooks.install(agent.register_hook)
-runtime.start_scheduler(poll_seconds=30)  # 仅常驻守护进程按需开启
-```
-
-默认维护策略克制且确定：
-- **`daily-maintenance`（每日 02:30）**：深度睡眠记忆整合、异常巡检（仅异常落详细报告）与超时待审提醒（24h 冷却）。
-- **`weekly-governance`（每周日 23:30）**：保留期清理与经验生命周期流转（`pending → verified → deprecated`）。
-- **`daily-digest` / `watchdog`**：默认关闭，可在 `daming-os.json` 中显式启用。
-
-### 3. 按需挂载语义向量检索与可选扩展
-
-核心包保持零依赖，需要高维向量检索、LLM 蒸馏或精准分词计数时再按需安装扩展：
+核心包保持零依赖，需要高维向量检索、LLM 蒸馏或精准分词时按需安装扩展：
 
 ```bash
 pip install "daming-os[vector] @ git+https://github.com/dylanma8232-art/Daming-OS.git"  # LanceDB 向量支持
@@ -145,47 +132,44 @@ pip install "daming-os[llm] @ git+https://github.com/dylanma8232-art/Daming-OS.g
 pip install "daming-os[full] @ git+https://github.com/dylanma8232-art/Daming-OS.git"    # 完整可选依赖集
 ```
 
-对接任意 OpenAI 兼容的 Embedding 服务：
+显式多租户适配器（`DamingAdapter`）：
 
 ```python
-from daming_os import OpenAICompatibleEmbeddingProvider
-from daming_os.memory.core import MemorySystem
+from daming_os import AgentContext, DamingAdapter
 
-embeddings = OpenAICompatibleEmbeddingProvider(
-    model="text-embedding-3-small",
-    base_url="https://your-openai-compatible-endpoint/v1",
-)
-memory = MemorySystem(embedding_provider=embeddings)
+adapter = DamingAdapter()
+context = AgentContext(agent_id="release-auditor", session_id="session-42", tenant_id="team-core")
+memories = adapter.before_turn("核对数据库迁移回滚预案", context)
+adapter.after_turn("核对数据库迁移回滚预案", "回滚预案已确认。", context)
 ```
 
-### 4. 自定义演化工作流回调（`EvolutionWorkflow`）
+独立常驻运行时与自动维护调度（`DamingRuntime`）：
 
-可将宿主自己的测试器、飞书/Slack 审批器与发布器注入 `EvolutionWorkflow`，保持底座本身零平台耦合。
+```python
+from daming_os import DamingRuntime
+
+runtime = DamingRuntime("./.daming", skill_dirs=["./skills"])
+runtime.hooks.install(agent.register_hook)
+runtime.start_scheduler(poll_seconds=30)
+```
+
+</details>
 
 ---
 
 ## CLI 运维命令速查
 
-所有 CLI 命令统一输出结构化 JSON，方便人工排查或脚本集成：
-
 | 命令 | 用途 |
 |---|---|
-| `daming-os install --host-dir .` | 在现有宿主目录生成隔离 `.daming/` 状态区、`daming_bootstrap.py` 并执行冒烟自检 |
-| `daming-os init --dir ./.daming` | 初始化独立工作区配置（支持 `generic` / `langgraph` / `openclaw` / `codex` 预设） |
+| `daming-os mcp --dir ./.daming` | 启动零依赖 stdio MCP Server（供 Muse Code / OpenClaw / Claude Code 连接） |
+| `daming-os mcp-config --target muse --dir ./.daming` | 一键生成 Muse / OpenClaw / Claude Code / Codex 的 MCP 与 Hook 配置片段 |
+| `daming-os hook <SessionStart\|PostToolUse\|Stop> --dir ./.daming` | 供 `.muse/hooks.json` 调用的声明式生命周期 Hook 入口 |
+| `daming-os install --host-dir .` | 在 Python 宿主目录生成隔离 `.daming/` 状态区、`daming_bootstrap.py` 并执行冒烟自检 |
+| `daming-os init --dir ./.daming --integration muse` | 初始化独立工作区配置（支持 `muse` / `openclaw` / `claude-code` / `codex` / `langgraph` / `generic`） |
 | `daming-os status --dir ./.daming` | 查看当前工作区清单、后台调度任务状态与最近运行回执 |
 | `daming-os doctor --dir ./.daming` | 执行存储读写、索引完整性与配置漂移健康体检 |
 | `daming-os maintain --dir ./.daming --consolidate` | 手动触发近期记忆回顾与冷温层整合 |
-| `daming-os migrate --dir ./.daming` | 平滑迁移旧版记忆工作区数据结构 |
-| `daming-os approvals --dir ./.daming list / show <id>` | 列出或查看待审批的自愈补丁与演化提案详情 |
-| `daming-os approvals --dir ./.daming issue <id>` | 签发终端一次性 OTP 口令（口令仅回显一次，绝不写入日志） |
-| `daming-os approvals --dir ./.daming approve <id> <otp>` | 凭一次性 OTP 安全放行提案进入冷备部署与上线校验 |
-
----
-
-## 安全与可用性双向准则
-
-- **对宿主可用性默认 `Fail-Open`**：当磁盘或外部存储偶发抖动时，`DamingPlugin` 自动通过 `daming_degraded` 字段标记降级并放行主流程，绝不拖垮在线业务；强合规环境可传入 `DamingPlugin(strict=True)` 切换为阻断模式。
-- **对代码自演化默认 `Fail-Closed`**：未通过隔离编译、AST 静态安全门禁或缺少有效一次性 OTP 授权的自修改提案一律拦截。
+| `daming-os approvals --dir ./.daming list / issue / approve` | 查看、签发一次性 OTP 并安全放行演化提案进入冷备部署 |
 
 ---
 

@@ -1,0 +1,291 @@
+"""Zero-dependency Model Context Protocol (MCP) stdio server for Daming OS.
+
+Exposes Daming OS Active Memory, Knowledge Graph, Growth Signals, and Skill
+Discovery to any MCP-compatible host (Muse Code, OpenClaw 2.0, Claude Code,
+Codex, Cursor) without requiring Python in-process hooks or third-party packages.
+"""
+from __future__ import annotations
+
+import json
+import sys
+from typing import Any, Dict, List, Optional, TextIO
+
+from .adapter import AgentContext
+from .memory.core import QueryOptions
+from .memory.governance import MemoryScope
+from .runtime import DamingRuntime
+
+MCP_PROTOCOL_VERSION = "2024-11-05"
+
+TOOLS: List[Dict[str, Any]] = [
+    {
+        "name": "memory_recall",
+        "description": (
+            "Search Daming OS long-term and hot memory across sessions using hybrid "
+            "sparse/vector/knowledge-graph retrieval. Use before complex tasks or "
+            "after context compaction to recover prior decisions, preferences, and fixes."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "query": {"type": "string", "description": "Natural-language search query"},
+                "top_k": {"type": "integer", "default": 5, "minimum": 1, "maximum": 20},
+                "max_chars": {"type": "integer", "default": 2400, "minimum": 200, "maximum": 12000},
+                "agent_id": {"type": "string", "description": "Optional agent namespace"},
+                "tenant_id": {"type": "string", "description": "Optional tenant namespace"},
+                "session_id": {
+                    "type": "string",
+                    "description": "Optional session filter; omit for cross-session long-term recall",
+                },
+            },
+            "required": ["query"],
+        },
+    },
+    {
+        "name": "memory_store",
+        "description": (
+            "Persist a durable memory, architectural decision, user preference, or "
+            "resolved troubleshooting lesson into Daming OS."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "content": {"type": "string", "description": "Memory text to persist"},
+                "category": {
+                    "type": "string",
+                    "default": "memory",
+                    "description": "Category such as memory, experience, decision, preference, or security_redline",
+                },
+                "importance": {"type": "number", "default": 0.6, "minimum": 0.0, "maximum": 1.0},
+                "agent_id": {"type": "string"},
+                "session_id": {"type": "string"},
+                "tenant_id": {"type": "string"},
+                "promote_now": {
+                    "type": "boolean",
+                    "default": True,
+                    "description": "Immediately index into FTS5, vector layer, and Wiki",
+                },
+            },
+            "required": ["content"],
+        },
+    },
+    {
+        "name": "memory_graph",
+        "description": "Inspect knowledge-graph neighbors linked to an entity or memory node.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "node_id": {"type": "string", "description": "Entity name or memory item ID"},
+            },
+            "required": ["node_id"],
+        },
+    },
+    {
+        "name": "record_growth_signal",
+        "description": (
+            "Record a GEP self-evolution signal (discovery, rule_violation, system_error, "
+            "user_feedback, task_failure) so Daming OS can cluster recurring issues and distill SKILL.md rules."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "signal_type": {
+                    "type": "string",
+                    "enum": ["discovery", "rule_violation", "system_error", "user_feedback", "task_failure"],
+                },
+                "content": {"type": "string", "description": "Concise evidence or lesson"},
+                "agent_id": {"type": "string"},
+                "session_id": {"type": "string"},
+                "tenant_id": {"type": "string"},
+            },
+            "required": ["signal_type", "content"],
+        },
+    },
+    {
+        "name": "list_skills",
+        "description": "List available auto-distilled and workspace SKILL.md skills.",
+        "inputSchema": {"type": "object", "properties": {}},
+    },
+    {
+        "name": "get_skill",
+        "description": "Read the full SKILL.md instructions for a named skill on demand.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "name": {"type": "string", "description": "Skill directory name"},
+            },
+            "required": ["name"],
+        },
+    },
+]
+
+
+class DamingMCPServer:
+    """Stateless JSON-RPC 2.0 dispatcher backed by a DamingRuntime workspace."""
+
+    def __init__(self, workspace: str, *, default_agent_id: str = "mcp-agent",
+                 version: str = "2.0.0") -> None:
+        self.workspace = workspace
+        self.default_agent_id = default_agent_id
+        self.version = version
+        self.runtime = DamingRuntime(workspace)
+
+    def close(self) -> None:
+        self.runtime.close()
+
+    def _call_tool(self, name: str, arguments: Dict[str, Any]) -> Dict[str, Any]:
+        args = arguments or {}
+        if name == "memory_recall":
+            query = str(args.get("query", "")).strip()
+            if not query:
+                raise ValueError("query is required")
+            agent_id = args.get("agent_id")
+            tenant_id = args.get("tenant_id")
+            session_id = args.get("session_id")
+            scope = (
+                MemoryScope(tenant_id=tenant_id, agent_id=agent_id, session_id=session_id)
+                if any(v is not None for v in (tenant_id, agent_id, session_id))
+                else None
+            )
+            options = QueryOptions(
+                top_k=max(1, min(20, int(args.get("top_k", 5)))),
+                max_chars=max(200, min(12000, int(args.get("max_chars", 2400)))),
+                scope=scope,
+            )
+            memories = self.runtime.adapter.memory.query(query, options=options)
+            return {"count": len(memories), "memories": memories}
+
+        if name == "memory_store":
+            content = str(args.get("content", "")).strip()
+            if not content:
+                raise ValueError("content is required")
+            agent_id = str(args.get("agent_id") or self.default_agent_id)
+            session_id = str(args.get("session_id") or "mcp-session")
+            tenant_id = args.get("tenant_id")
+            scope = MemoryScope(tenant_id=tenant_id, agent_id=agent_id, session_id=session_id)
+            metadata = {
+                "category": str(args.get("category", "memory")),
+                "importance": float(args.get("importance", 0.6)),
+                "source": "mcp",
+            }
+            stored = self.runtime.adapter.memory.store(content, metadata=metadata, session_key=session_id, scope=scope)
+            promoted = 0
+            if bool(args.get("promote_now", True)):
+                promoted = self.runtime.adapter.memory.promote_pending_memories()
+            return {"stored": stored, "promoted": promoted, "agent_id": agent_id}
+
+        if name == "memory_graph":
+            node_id = str(args.get("node_id", "")).strip()
+            if not node_id:
+                raise ValueError("node_id is required")
+            neighbors = self.runtime.graph.neighbors(node_id)
+            return {"node_id": node_id, "neighbors": neighbors}
+
+        if name == "record_growth_signal":
+            signal_type = str(args.get("signal_type", "")).strip()
+            content = str(args.get("content", "")).strip()
+            if not content:
+                raise ValueError("content is required")
+            context = AgentContext(
+                agent_id=str(args.get("agent_id") or self.default_agent_id),
+                session_id=str(args.get("session_id") or "mcp-session"),
+                tenant_id=args.get("tenant_id"),
+                metadata={"source": "mcp"},
+            )
+            self.runtime.adapter.record_signal(signal_type, content, context)
+            return {"recorded": True, "signal_type": signal_type}
+
+        if name == "list_skills":
+            names = self.runtime.skills.discover()
+            return {"count": len(names), "skills": names}
+
+        if name == "get_skill":
+            skill_name = str(args.get("name", "")).strip()
+            if not skill_name:
+                raise ValueError("name is required")
+            skill = self.runtime.skills.load(skill_name)
+            if skill is None:
+                return {"found": False, "name": skill_name}
+            self.runtime.skill_usage.record(skill_name, "mcp_loaded")
+            return {"found": True, "name": skill.name, "path": str(skill.path), "body": skill.body}
+
+        raise KeyError(f"Unknown MCP tool: {name}")
+
+    def handle_request(self, message: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+        """Process a single JSON-RPC 2.0 request and return a response (or None for notifications)."""
+        req_id = message.get("id")
+        method = message.get("method", "")
+        params = message.get("params") or {}
+
+        # Notifications have no id and expect no reply.
+        if method.startswith("notifications/") or (req_id is None and method == "initialized"):
+            return None
+
+        try:
+            if method == "initialize":
+                result: Any = {
+                    "protocolVersion": MCP_PROTOCOL_VERSION,
+                    "capabilities": {"tools": {}},
+                    "serverInfo": {"name": "daming-os", "version": self.version},
+                }
+            elif method == "ping":
+                result = {}
+            elif method == "tools/list":
+                result = {"tools": TOOLS}
+            elif method == "tools/call":
+                tool_name = str(params.get("name", ""))
+                tool_args = params.get("arguments") if isinstance(params.get("arguments"), dict) else {}
+                try:
+                    payload = self._call_tool(tool_name, tool_args)
+                    result = {
+                        "content": [{"type": "text", "text": json.dumps(payload, ensure_ascii=False, indent=2)}],
+                        "isError": False,
+                    }
+                except Exception as tool_exc:
+                    result = {
+                        "content": [{"type": "text", "text": json.dumps({"error": str(tool_exc)}, ensure_ascii=False)}],
+                        "isError": True,
+                    }
+            else:
+                return {
+                    "jsonrpc": "2.0",
+                    "id": req_id,
+                    "error": {"code": -32601, "message": f"Method not found: {method}"},
+                }
+
+            return {"jsonrpc": "2.0", "id": req_id, "result": result}
+        except Exception as exc:
+            return {
+                "jsonrpc": "2.0",
+                "id": req_id,
+                "error": {"code": -32603, "message": str(exc)},
+            }
+
+    def serve_stdio(self, stdin: Optional[TextIO] = None, stdout: Optional[TextIO] = None) -> None:
+        """Run a newline-delimited JSON-RPC loop over stdio."""
+        reader = stdin or sys.stdin
+        writer = stdout or sys.stdout
+        try:
+            for raw_line in reader:
+                line = raw_line.strip()
+                if not line:
+                    continue
+                try:
+                    request = json.loads(line)
+                except json.JSONDecodeError as exc:
+                    error_resp = {
+                        "jsonrpc": "2.0",
+                        "id": None,
+                        "error": {"code": -32700, "message": f"Parse error: {exc}"},
+                    }
+                    writer.write(json.dumps(error_resp, ensure_ascii=False) + "\n")
+                    writer.flush()
+                    continue
+                if not isinstance(request, dict):
+                    continue
+                response = self.handle_request(request)
+                if response is not None:
+                    writer.write(json.dumps(response, ensure_ascii=False) + "\n")
+                    writer.flush()
+        finally:
+            self.close()

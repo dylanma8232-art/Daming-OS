@@ -2,12 +2,14 @@ from dataclasses import dataclass, field
 import logging
 import collections
 import time
+from datetime import datetime, timezone
 from typing import List, Dict, Any, Optional
 
 from ..config import config
 from ..events import bus, EvolutionCompletedEvent
 from .cache import HardenedSemanticCache
-from .db import HardenedSQLiteManager, get_markdown_content, get_markdown_contents, queue_incoming_memory
+from .db import (HardenedSQLiteManager, get_markdown_content, get_markdown_contents,
+                 queue_incoming_memory, search_incoming_memories)
 from .hot import SessionStateMachine
 from .warm import vector_search
 from .cold import sparse_search
@@ -92,8 +94,8 @@ class SpreadingActivationTraverser:
 @dataclass
 class QueryOptions:
     query_vector: Optional[List[float]] = None
-    top_k: int = 3
-    max_chars: int = 1000
+    top_k: int = 5
+    max_chars: int = 2400
     messages: Optional[List[Dict[str, Any]]] = None
     scope: Optional[MemoryScope] = None
 
@@ -235,13 +237,49 @@ class MemorySystem:
         fused = self._perform_3way_rrf(recall_query, query_vector)
 
         self._hydrate_results(fused, max_chars)
-                
-        # Apply safety/Q-value ranking & Message Compactor math
-        final_results = self._apply_safety_and_qvalue(fused, scope)[:10]
 
-        # Store back to cache
-        self.cache.set(recall_query, final_results, query_vector)
+        # Merge unconsolidated hot-queue items so memories written today are
+        # immediately recallable without waiting for nightly consolidation.
+        hot_hits = self._recall_hot_queue(recall_query, scope, max_chars)
+
+        # Apply safety/Q-value ranking & recency weighting
+        final_results = self._apply_safety_and_qvalue(fused, scope)
+        if hot_hits:
+            existing_contents = {item.get("content", "") for item in final_results}
+            for hit in hot_hits:
+                if hit.get("content", "") not in existing_contents:
+                    final_results.append(hit)
+            final_results.sort(key=lambda x: (1 if x.get("bypass") else 0, x.get("final_score", 0.0)), reverse=True)
+        final_results = final_results[:10]
+
+        # Store back to cache (only when not solely relying on volatile hot hits)
+        if final_results and not all(item.get("source") == "hot_queue" for item in final_results):
+            self.cache.set(recall_query, final_results, query_vector)
         return final_results[:top_k]
+
+    def _recall_hot_queue(self, recall_query: str, scope: Optional[MemoryScope],
+                          max_chars: int) -> List[Dict[str, Any]]:
+        raw_hits = search_incoming_memories(recall_query, db_path=self.sqlite_path, limit=5)
+        matched: List[Dict[str, Any]] = []
+        for hit in raw_hits:
+            meta = hit.get("metadata", {})
+            if scope and not visible_to_scope(meta, scope):
+                continue
+            if self.policy.is_expired(meta):
+                continue
+            content = hit.get("content", "")
+            if len(content) > max_chars:
+                content = content[:max_chars] + "\n\n... [Content Truncated due to length limit]"
+            score = float(hit.get("score", 0.5))
+            final_score = round(0.6 * score + 0.3 * 0.5 + 0.1 * 1.0, 6)
+            matched.append({
+                "id": hit["id"],
+                "content": content,
+                "source": "hot_queue",
+                "final_score": final_score,
+                "information_density": final_score / max(1, len(content)),
+            })
+        return matched
 
     def _revalidate_cached_results(self, results: List[Dict[str, Any]],
                                    scope: Optional[MemoryScope] = None) -> List[Dict[str, Any]]:
@@ -264,6 +302,19 @@ class MemorySystem:
                     continue
             valid_results.append(item)
         return valid_results
+
+    @staticmethod
+    def _compute_recency(created_at: Optional[str]) -> float:
+        if not created_at:
+            return 0.5
+        try:
+            ts = datetime.fromisoformat(str(created_at).replace("Z", "+00:00"))
+            if ts.tzinfo is None:
+                ts = ts.replace(tzinfo=timezone.utc)
+            age_days = max(0.0, (datetime.now(timezone.utc) - ts).total_seconds() / 86400.0)
+            return round(0.5 ** (age_days / 30.0), 6)
+        except ValueError:
+            return 0.5
 
     def _apply_safety_and_qvalue(self, results: List[Dict[str, Any]],
                                  scope: Optional[MemoryScope] = None) -> List[Dict[str, Any]]:
@@ -295,20 +346,24 @@ class MemorySystem:
             normal.append(item)
 
         for item in normal:
-            similarity = item.get("rrf_score", item.get("score", 0.0))
-            q_value = item.get("q_value", 0.5)
-            recency = item.get("recency", 0.5)
-            final_score = 0.6 * similarity + 0.3 * q_value + 0.1 * recency
-            
-            # Message Compactor math: ID(i) = final_score / len(text)
+            meta = meta_dict.get(item.get("id", "")) or {}
+            raw_meta = meta.get("metadata") or {}
+            similarity = float(item.get("rrf_score", item.get("score", 0.0)))
+            q_value = float(raw_meta.get("q_value", item.get("q_value", 0.5)))
+            recency = self._compute_recency(meta.get("created_at"))
+            final_score = round(0.6 * similarity + 0.3 * q_value + 0.1 * recency, 6)
+
             content_length = len(item.get("content", item.get("id", "")))
             compactor_id = final_score / max(1, content_length)
-            
+
+            item["q_value"] = q_value
+            item["recency"] = recency
             item["final_score"] = final_score
             item["information_density"] = compactor_id
 
-        # Sort by Information Density (Message Compactor math)
-        normal.sort(key=lambda x: x.get("information_density", 0), reverse=True)
+        # Rank by relevance + Q-value + recency (information_density is kept
+        # for token-budget compaction, never to penalize thorough memories).
+        normal.sort(key=lambda x: x.get("final_score", 0.0), reverse=True)
         return bypass + normal
 
     def store(self, content: str, metadata: dict = None, session_key: str = "current",

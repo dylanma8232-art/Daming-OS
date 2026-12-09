@@ -18,7 +18,7 @@ from .memory.migration import MemoryMigrator
 
 
 CONFIG_NAME = "daming-os.json"
-INTEGRATIONS = ("generic", "langgraph", "openclaw", "codex")
+INTEGRATIONS = ("generic", "muse", "openclaw", "claude-code", "codex", "langgraph")
 BOOTSTRAP_NAME = "daming_bootstrap.py"
 
 BOOTSTRAP_TEMPLATE = '''"""Generated Daming OS bridge. Safe to import from any Python agent host."""
@@ -665,6 +665,18 @@ def _build_parser() -> argparse.ArgumentParser:
     maintain_parser.add_argument("--dir", default=".", help="Workspace directory")
     maintain_parser.add_argument("--review-days", type=int, default=1)
     maintain_parser.add_argument("--consolidate", action="store_true")
+
+    mcp_parser = subparsers.add_parser("mcp", help="Run zero-dependency stdio MCP server for Muse Code / OpenClaw / Claude Code")
+    mcp_parser.add_argument("--dir", default="./.daming", help="Daming OS workspace directory")
+    mcp_parser.add_argument("--agent-id", default="mcp-agent", help="Default agent namespace for MCP writes")
+
+    hook_parser = subparsers.add_parser("hook", help="Handle declarative lifecycle hooks (SessionStart, PostToolUse, Stop)")
+    hook_parser.add_argument("event", choices=("SessionStart", "PostToolUse", "Stop"))
+    hook_parser.add_argument("--dir", default="./.daming", help="Daming OS workspace directory")
+
+    mcp_cfg_parser = subparsers.add_parser("mcp-config", help="Print ready-to-paste MCP + Hook config for Muse/OpenClaw/Claude Code/Codex")
+    mcp_cfg_parser.add_argument("--target", choices=("muse", "openclaw", "claude-code", "codex"), default="muse")
+    mcp_cfg_parser.add_argument("--dir", default="./.daming", help="Daming OS workspace directory")
     return parser
 
 
@@ -687,6 +699,12 @@ def _execute_command(args: argparse.Namespace) -> Dict[str, Any]:
             getattr(args, "otp", ""),
             getattr(args, "reason", ""),
         )
+    elif args.command == "hook":
+        from .muse_hooks import read_stdin_json, run_hook_event
+        return run_hook_event(args.dir, args.event, read_stdin_json())
+    elif args.command == "mcp-config":
+        from .muse_hooks import generate_mcp_config
+        return generate_mcp_config(args.target, args.dir)
     else:
         from .memory.maintenance import MemoryMaintenance
         maintenance = MemoryMaintenance(args.dir)
@@ -699,6 +717,12 @@ def _execute_command(args: argparse.Namespace) -> Dict[str, Any]:
 def main() -> None:
     parser = _build_parser()
     args = parser.parse_args()
+
+    if args.command == "mcp":
+        from . import __version__
+        from .mcp_server import DamingMCPServer
+        DamingMCPServer(args.dir, default_agent_id=args.agent_id, version=__version__).serve_stdio()
+        return
 
     try:
         result = _execute_command(args)

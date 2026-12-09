@@ -2,8 +2,8 @@ from setuptools import setup, find_packages
 
 setup(
     name="daming-os",
-    version="1.5.0",
-    description="Zero-core-dependency Memory 3.0 & Self-Healing 2.0 runtime foundation for AI agents",
+    version="2.0.0",
+    description="Local-first persistent memory (Hot/Warm/Cold + KG), Active Memory MCP server & self-evolving SKILL.md runtime for Muse Code, OpenClaw, Claude Code & Codex",
     author="dylanma8232-art",
     packages=find_packages(),
     install_requires=[],

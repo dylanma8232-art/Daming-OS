@@ -184,9 +184,19 @@ class MetaPromptRewriter:
         if not failures:
             return {"proposal": None, "path": None, "skipped": "no failure evidence in the review window"}
         digest = hashlib.sha256(json.dumps(failures[-20:], ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:12]
+        sample_reasons = []
+        for event in failures[-5:]:
+            snippet = str(event.get("content", "")).strip().replace("\n", " ")[:120]
+            if snippet and snippet not in sample_reasons:
+                sample_reasons.append(snippet)
+        reason_summary = "; ".join(sample_reasons[:3]) if sample_reasons else "recurring runtime failures"
+        instruction = (
+            f"Before executing similar tasks, validate assumptions, scope, and safety constraints "
+            f"to avoid recurring errors ({reason_summary})."
+        )
         proposal = {
             "id": f"meta-{digest}", "created_at": _now(), "kind": "meta_prompt_rewrite",
-            "instruction": "Before executing, validate assumptions, scope and safety constraints.",
+            "instruction": instruction,
             "evidence_count": len(failures), "source_events": failures[-20:],
             "requires_approval": True,
         }
@@ -197,11 +207,20 @@ class MetaPromptRewriter:
         # operating rule through the same council/OTP/deploy chain as all other
         # evolution so any host can safely activate it.
         if self.proposals is not None:
+            skill_md = (
+                "---\n"
+                f"name: {json.dumps(proposal['id'], ensure_ascii=False)}\n"
+                f"description: {json.dumps('Auto-proposed operating guardrail from recurring failure evidence', ensure_ascii=False)}\n"
+                "kind: meta-prompt-rule\n"
+                "---\n\n"
+                f"# Meta Prompt Improvement ({proposal['id']})\n\n"
+                f"{proposal['instruction']}\n"
+            )
             proposal["growth_proposal_id"] = self.proposals.create({
                 "kind": "meta_prompt_rewrite",
                 "artifact_type": "skill",
                 "target_file": f"skills/auto-generated/{proposal['id']}/SKILL.md",
-                "proposed_code": "# Meta prompt improvement\n\n" + proposal["instruction"] + "\n",
+                "proposed_code": skill_md,
                 "source_events": proposal["source_events"],
             })
             path.write_text(json.dumps(proposal, ensure_ascii=False, indent=2), encoding="utf-8")

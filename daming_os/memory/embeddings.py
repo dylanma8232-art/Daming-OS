@@ -35,16 +35,32 @@ class OpenAICompatibleEmbeddingProvider:
 
 
 class LocalHashEmbeddingProvider:
-    """Offline 2048-dimensional fallback, keeping the vector pipeline live.
+    """Offline 2048-dimensional fallback with CJK bigram support.
 
     A host should replace this with OpenAICompatibleEmbeddingProvider for model
     quality; the fallback guarantees the default standalone runtime never loses
-    the whitepaper's vector write/recall data path because credentials are absent.
+    the vector write/recall data path (including Chinese/CJK text) when external
+    embedding credentials are absent.
     """
-    def __init__(self, dimensions: int = 2048): self.dimensions = dimensions
+    def __init__(self, dimensions: int = 2048):
+        self.dimensions = dimensions
+
+    @staticmethod
+    def _tokenize(text: str) -> List[str]:
+        import re
+        lowered = text.lower()
+        tokens = re.findall(r"[a-z0-9_]+", lowered)
+        # Split contiguous CJK runs into overlapping bigrams (plus unigrams for 1-char runs)
+        for run in re.findall(r"[\u4e00-\u9fff\u3400-\u4dbf]+", lowered):
+            if len(run) == 1:
+                tokens.append(run)
+            else:
+                tokens.extend(run[i:i + 2] for i in range(len(run) - 1))
+        return tokens
+
     def embed(self, text: str) -> List[float]:
         vector = [0.0] * self.dimensions
-        for token in text.lower().split():
-            index = int.from_bytes(hashlib.sha256(token.encode()).digest()[:4], "big") % self.dimensions
+        for token in self._tokenize(text):
+            index = int.from_bytes(hashlib.sha256(token.encode("utf-8")).digest()[:4], "big") % self.dimensions
             vector[index] += 1.0
         return vector

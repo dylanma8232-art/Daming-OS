@@ -1,12 +1,11 @@
 import sqlite3
 import json
 import logging
+import re
 import threading
 from contextlib import closing
 from pathlib import Path
 from typing import Dict, List, Any, Optional
-
-_local = threading.local()
 
 from ..config import config
 
@@ -58,6 +57,7 @@ class HardenedSQLiteManager:
         return {
             "importance": row["importance"],
             "category": row["category"],
+            "created_at": row["created_at"] if "created_at" in row.keys() else None,
             "metadata": metadata
         }
 
@@ -129,7 +129,7 @@ class HardenedSQLiteManager:
                     return None
 
                 cursor.execute(
-                    "SELECT importance, category, metadata_json FROM items WHERE item_id = ?",
+                    "SELECT importance, category, created_at, metadata_json FROM items WHERE item_id = ?",
                     (item_id,)
                 )
                 row = cursor.fetchone()
@@ -159,7 +159,7 @@ class HardenedSQLiteManager:
                     placeholders = ",".join(["?"] * len(chunk))
 
                     cursor.execute(
-                        f"SELECT item_id, importance, category, metadata_json FROM items WHERE item_id IN ({placeholders})",
+                        f"SELECT item_id, importance, category, created_at, metadata_json FROM items WHERE item_id IN ({placeholders})",
                         chunk
                     )
 
@@ -170,37 +170,132 @@ class HardenedSQLiteManager:
             logger.warning(f"Failed to get items meta: {e}")
         return {}
 
+def _extract_search_terms(query: str) -> List[str]:
+    """Extract ASCII words and CJK bigrams for zero-dependency multilingual search."""
+    cleaned = re.sub(r"^scope:[^\n]*\n", "", query)
+    terms: List[str] = []
+    seen = set()
+    for word in re.findall(r"[A-Za-z0-9_]+", cleaned.lower()):
+        if len(word) >= 2 and word not in seen:
+            seen.add(word)
+            terms.append(word)
+    for run in re.findall(r"[\u4e00-\u9fff\u3400-\u4dbf]+", cleaned):
+        if len(run) == 1:
+            if run not in seen:
+                seen.add(run)
+                terms.append(run)
+        else:
+            for idx in range(len(run) - 1):
+                gram = run[idx:idx + 2]
+                if gram not in seen:
+                    seen.add(gram)
+                    terms.append(gram)
+    return terms[:24]
+
+
 def fts5_search(query: str, db_path: Optional[str] = None, top_k: int = 10) -> List[Dict[str, Any]]:
-    """SQLite FTS5 稀疏关键字检索"""
+    """SQLite FTS5 稀疏关键字检索（含零依赖中文 bigram 回退）"""
     raw = Path(db_path or config.SQLITE_META_PATH)
     db_path = str(raw if raw.is_absolute() else Path(config.WORKSPACE_ROOT) / raw)
+    results: List[Dict[str, Any]] = []
+    seen_ids = set()
     try:
         conn = _get_fts_connection(db_path)
         cursor = conn.cursor()
-        
+
         # 清洗查询文本，转换为 FTS5 MATCH 语法
-        clean_query = ''.join(c if c.isalnum() else ' ' for c in query)
+        cleaned_text = re.sub(r"^scope:[^\n]*\n", "", query)
+        clean_query = ''.join(c if c.isalnum() else ' ' for c in cleaned_text)
         match_query = ' OR '.join(w for w in clean_query.split() if w)
-        
-        if not match_query:
-            return []
-            
-        cursor.execute('''
-            SELECT item_id, rank
-            FROM memory_fts
-            WHERE memory_fts MATCH ?
-            ORDER BY rank
-            LIMIT ?
-        ''', (match_query, top_k))
-        
-        results = []
-        for row in cursor.fetchall():
-            item_id = row[0]
-            rank = row[1]
-            results.append({"id": item_id, "score": abs(rank), "source": "fts5"})
+
+        if match_query:
+            cursor.execute('''
+                SELECT item_id, rank
+                FROM memory_fts
+                WHERE memory_fts MATCH ?
+                ORDER BY rank
+                LIMIT ?
+            ''', (match_query, top_k))
+            for row in cursor.fetchall():
+                item_id = row[0]
+                rank = row[1]
+                seen_ids.add(item_id)
+                results.append({"id": item_id, "score": abs(rank), "source": "fts5"})
+
+        # 零依赖中文/CJK 检索增强：SQLite 默认 unicode61 对连续中文不切词，
+        # 当结果不足且查询含中文或词元时，使用参数化 bigram 匹配补齐召回。
+        if len(results) < top_k:
+            terms = _extract_search_terms(cleaned_text)
+            has_cjk = bool(re.search(r"[\u4e00-\u9fff\u3400-\u4dbf]", cleaned_text))
+            if terms and (has_cjk or not results):
+                cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='items'")
+                if cursor.fetchone():
+                    like_clauses = " OR ".join("LOWER(content) LIKE ?" for _ in terms)
+                    params = [f"%{t}%" for t in terms]
+                    cursor.execute(
+                        f"SELECT item_id, content FROM items WHERE {like_clauses} ORDER BY created_at DESC LIMIT ?",
+                        params + [top_k * 4],
+                    )
+                    scored = []
+                    for row in cursor.fetchall():
+                        item_id = row[0]
+                        if item_id in seen_ids:
+                            continue
+                        lowered_content = (row[1] or "").lower()
+                        hits = sum(1 for t in terms if t in lowered_content)
+                        if hits > 0:
+                            scored.append((hits / len(terms), item_id))
+                    scored.sort(key=lambda pair: -pair[0])
+                    for score, item_id in scored[: top_k - len(results)]:
+                        seen_ids.add(item_id)
+                        results.append({"id": item_id, "score": round(score, 4), "source": "cjk_like"})
         return results
     except Exception as e:
         logger.warning(f"FTS5 search failed: {e}")
+        return results
+
+
+def search_incoming_memories(query: str, db_path: Optional[str] = None, limit: int = 10) -> List[Dict[str, Any]]:
+    """Search hot incoming_memories queue so newly stored turns are immediately recallable."""
+    raw = Path(db_path or config.SQLITE_META_PATH)
+    db_path = str(raw if raw.is_absolute() else Path(config.WORKSPACE_ROOT) / raw)
+    terms = _extract_search_terms(query)
+    if not terms:
+        return []
+    try:
+        with closing(sqlite3.connect(db_path)) as conn:
+            cursor = conn.cursor()
+            cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='incoming_memories'")
+            if not cursor.fetchone():
+                return []
+            cursor.execute(
+                "SELECT id, session_key, data_json, created_at FROM incoming_memories ORDER BY id DESC LIMIT 200"
+            )
+            matches: List[Dict[str, Any]] = []
+            for row_id, session_key, raw_json, created_at in cursor.fetchall():
+                try:
+                    data = json.loads(raw_json)
+                except (ValueError, TypeError):
+                    continue
+                content = str(data.get("content", "")).strip()
+                if not content:
+                    continue
+                lowered = content.lower()
+                hits = sum(1 for t in terms if t in lowered)
+                if hits <= 0:
+                    continue
+                matches.append({
+                    "id": f"hot:{row_id}",
+                    "content": content,
+                    "metadata": data.get("meta", {}) if isinstance(data.get("meta"), dict) else {},
+                    "created_at": created_at,
+                    "score": round(hits / len(terms), 4),
+                    "source": "hot_queue",
+                })
+            matches.sort(key=lambda item: -item["score"])
+            return matches[:limit]
+    except Exception as exc:
+        logger.warning("Hot queue search failed: %s", exc)
         return []
 
 def get_markdown_content(item_id: str, sqlite_manager: HardenedSQLiteManager) -> Optional[str]:

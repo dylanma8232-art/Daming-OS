@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "daming-os hook SessionStart --dir ./.daming"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "daming-os hook PostToolUse --dir ./.daming"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "daming-os hook Stop --dir ./.daming"
+          }
+        ]
+      }
+    ]
+  }
+}

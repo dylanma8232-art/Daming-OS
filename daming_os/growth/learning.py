@@ -70,7 +70,7 @@ class ExperienceStore:
 
 
 class SkillDistiller:
-    """Emits reviewable JSON skill candidates; hosts decide how to install them."""
+    """Emits standard YAML-frontmatter SKILL.md candidates compatible with Muse Code, OpenClaw, and Claude Code."""
     def __init__(self, output_dir: str):
         self.output_dir = Path(output_dir)
 
@@ -81,8 +81,26 @@ class SkillDistiller:
         skill_name = "learning-" + learning["id"].replace("learning-", "")[:16]
         output = self.output_dir / skill_name / "SKILL.md"
         output.parent.mkdir(parents=True, exist_ok=True)
-        payload = {"schema_version": 1, "kind": "agent-skill-candidate", "source_learning_id": learning["id"],
-                   "instruction": learning["pattern"], "rationale": learning.get("lesson", ""),
-                   "verification": learning.get("action_item", ""), "requires_human_review": True}
-        output.write_text("---\n" + json.dumps(payload, ensure_ascii=False, indent=2) + "\n---\n\n# " + skill_name + "\n\n" + payload["instruction"] + "\n", encoding="utf-8")
+        instruction = str(learning["pattern"]).strip()
+        rationale = str(learning.get("lesson", "")).strip()
+        verification = str(learning.get("action_item", "")).strip()
+        description = (rationale or instruction)[:180]
+        frontmatter = "\n".join([
+            "---",
+            f"name: {json.dumps(skill_name, ensure_ascii=False)}",
+            f"description: {json.dumps(description, ensure_ascii=False)}",
+            "schema_version: 1",
+            "kind: agent-skill-candidate",
+            f"source_learning_id: {json.dumps(str(learning['id']), ensure_ascii=False)}",
+            "requires_human_review: true",
+            "---",
+        ])
+        body = (
+            f"{frontmatter}\n\n"
+            f"# {skill_name}\n\n"
+            f"## Pattern & Instruction\n\n{instruction}\n\n"
+            f"## Rationale\n\n{rationale or 'Distilled from verified agent experience.'}\n\n"
+            f"## Verification\n\n{verification or 'Verify on next matching task.'}\n"
+        )
+        output.write_text(body, encoding="utf-8")
         return output

@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "name": "daming-os",
+  "version": "2.0.0",
+  "description": "Local-first persistent memory (Hot/Warm/Cold + Knowledge Graph), Active Memory MCP server, and self-evolving SKILL.md runtime for Muse Code and OpenClaw.",
+  "author": "dylanma8232-art",
+  "repository": "https://github.com/dylanma8232-art/Daming-OS",
+  "mcpServers": {
+    "daming-os": {
+      "command": "daming-os",
+      "args": ["mcp", "--dir", "./.daming"]
+    }
+  },
+  "hooks": ".muse/hooks.json",
+  "skills": [
+    ".daming/skills/auto-generated"
+  ]
+}

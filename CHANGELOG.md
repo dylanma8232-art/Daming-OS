@@ -2,6 +2,22 @@
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-09
+
+### Added
+
+- **零依赖 MCP Server (`daming-os mcp`)**：基于标准库实现 stdio JSON-RPC 2.0 MCP 服务，暴露 `memory_recall`、`memory_store`、`memory_graph`、`record_growth_signal`、`list_skills`、`get_skill` 六大主动记忆与自进化工具，直接适配 **Muse Code、OpenClaw 2.0、Claude Code、Codex**。
+- **Muse Code 原生插件与声明式 Hooks**：新增 `.muse-plugin/plugin.json`、`.muse/hooks.json` 模板、`daming-os hook <SessionStart|PostToolUse|Stop>` 命令及 `daming-os mcp-config --target muse|openclaw|claude-code|codex` 配置生成器，支持会话启动与压缩后自动重注入长期记忆。
+- **即时热记忆召回**：`MemorySystem.query()` 合并检索尚未夜间整合的 `incoming_memories` 队列，当天写入的记忆立即生效可搜。
+- **零依赖中文/CJK 检索增强**：`LocalHashEmbeddingProvider` 与 `fts5_search` 新增 CJK bigram 切词与参数化匹配回退，无外部 Embedding API 时中文召回率显著提升。
+
+### Fixed & Changed
+
+- **跨会话长期记忆默认打通**：`DamingAdapter.before_turn` 默认按 `tenant_id + agent_id` 跨会话召回（保持多租户与跨 Agent 严格隔离），不再被新建的 `session_id` 锁死历史记忆。
+- **修复排序算法与死参数**：`MemorySystem._apply_safety_and_qvalue` 改用相关性 + 真实时间衰减 (`created_at` 30 天半衰期) + `q_value` 排序，不再用 `1/len(content)` 惩罚长篇核心记忆；默认 `top_k=5`、`max_chars=2400`。
+- **长期记忆默认永不过期**：`MemoryPolicy.default_ttl_days` 默认改为 `None`（按需显式配置 TTL），避免 90 天后静默丢失长期经验。
+- **标准 YAML `SKILL.md` 蒸馏**：`SkillDistiller` 与 `MetaPromptRewriter` 改输出标准 YAML frontmatter（含 `name` / `description`）并结合真实故障证据生成规则，兼容 Muse Code 与 OpenClaw 技能导入。
+
 ## [1.4.0] - 2026-07-27
 
 ### Added

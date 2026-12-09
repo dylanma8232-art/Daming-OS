@@ -30,9 +30,10 @@ class AgentAdapter(Protocol):
 class DamingAdapter:
     """Reference adapter that hosts can subclass or delegate to."""
     def __init__(self, memory: Optional[MemorySystem] = None, auto_recall: bool = True,
-                 proposal_store: Any = None):
+                 proposal_store: Any = None, cross_session_recall: bool = True):
         self.memory = memory or MemorySystem()
         self.auto_recall = auto_recall
+        self.cross_session_recall = cross_session_recall
         # GEP used to be activated by an OpenClaw cron/hook.  Instantiating the
         # detector here makes Daming's own lifecycle events drive growth in any
         # host that uses the standard adapter.
@@ -47,7 +48,8 @@ class DamingAdapter:
         self._publish_lifecycle("turn.started", context)
         if not self.auto_recall:
             return []
-        scope = MemoryScope(context.tenant_id, context.agent_id, context.session_id)
+        recall_session = None if self.cross_session_recall else context.session_id
+        scope = MemoryScope(context.tenant_id, context.agent_id, recall_session)
         return self.memory.query(user_input, options=QueryOptions(messages=context.metadata.get("messages"), scope=scope))
 
     def after_turn(self, user_input: str, output: Any, context: AgentContext) -> None:
