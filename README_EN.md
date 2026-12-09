@@ -2,7 +2,7 @@
 
 # Daming-OS (`Daming-OS`)
 
-**Local-First Persistent Memory, Self-Correcting Recall & Self-Evolving Skill OS for Muse, MuseBot, OpenClaw & MCP Agents**
+**Local-First Persistent Memory, Self-Correcting Recall & Self-Evolving Skill OS for Muse, OpenClaw & MCP Agents**
 
 <p>
   <a href="README.md"><img alt="Language: 简体中文" src="https://img.shields.io/badge/语言-简体中文-c8521b?style=flat-square"></a>
@@ -17,7 +17,6 @@
 <p>
   <b>Host-Neutral · Local-First</b>&nbsp;
   <img alt="Muse" src="https://img.shields.io/badge/Muse-0064E0?style=flat-square">
-  <img alt="MuseBot" src="https://img.shields.io/badge/MuseBot-1D4ED8?style=flat-square">
   <img alt="OpenClaw" src="https://img.shields.io/badge/OpenClaw-DC2626?style=flat-square">
   <img alt="Claude Agents" src="https://img.shields.io/badge/Claude_Agents-D97757?style=flat-square&logo=claude&logoColor=white">
   <img alt="MCP Server" src="https://img.shields.io/badge/MCP_Server-2563EB?style=flat-square">
@@ -32,21 +31,21 @@
 
 ## Why Daming-OS
 
-Running personal AI bots like **Muse**, **MuseBot**, or **OpenClaw** on long-horizon tasks hits three recurring failure modes:
+Running personal AI bots like **Muse** or **OpenClaw** on long-horizon tasks hits three recurring failure modes:
 
 - **Cross-session amnesia & post-compaction drift**: Decisions and project constraints vanish when you open a new session or after context compaction.
 - **Repeated mistakes with no skill compounding**: Tool failures loop in-place instead of distilling verified lessons into reusable `SKILL.md` workflows.
 - **Cloud lock-in for memory**: SaaS memory plugins push private project history to external clouds and lock you into one vendor.
 
-**`Daming-OS v2.0`**—battle-tested on OpenClaw for months of continuous long-term memory—brings a **zero-core-dependency, 100% local** Active Memory MCP server (with self-correcting `memory_feedback` & `memory_forget`), declarative lifecycle hooks, and OTP-gated self-evolution loop to **Muse, MuseBot, OpenClaw, and custom Python AI bots**.
+**`Daming-OS v2.1`**—battle-tested on OpenClaw for months of continuous long-term memory—brings a **zero-core-dependency, 100% local** Active Memory MCP server (with self-correcting `memory_feedback` & `memory_forget`), declarative lifecycle hooks, and OTP-gated self-evolution loop to **Muse, OpenClaw, and custom Python AI bots**.
 
 ---
 
-## 30-Second Setup for Muse / MuseBot / OpenClaw / MCP
+## 30-Second Setup for Muse / OpenClaw / MCP
 
 ### Easiest Way: Send One Sentence to Your AI Bot
 
-Paste this prompt into **Muse / MuseBot / OpenClaw / Claude** and let the agent install and verify everything for you:
+Paste this prompt into **Muse / OpenClaw / Claude** and let the agent install and verify everything for you:
 
 ```text
 Read https://github.com/dylanma8232-art/Daming-OS and install/configure Daming-OS for this environment (initialize local .daming memory state, configure MCP and lifecycle hooks), then run daming-os doctor to verify and report the result.

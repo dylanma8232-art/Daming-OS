@@ -1,6 +1,6 @@
 """Zero-dependency version check and self-update support for Daming OS.
 
-Allows local installations (Muse / MuseBot / OpenClaw / Python agents) to detect
+Allows local installations (Muse / OpenClaw / Python agents) to detect
 newer GitHub releases or tags and upgrade cleanly via ``daming-os update``.
 """
 from __future__ import annotations
