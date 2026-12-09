@@ -69,6 +69,9 @@ class MemoryConsolidator:
                 for src, tgt, rel in triplets:
                     conn.execute("INSERT OR IGNORE INTO wiki_edges(source_node, target_node, link_type) VALUES (?, ?, ?)", (src, tgt, rel))
 
+                # 记忆「以新换旧」：检测同作用域下高度相似或明确替换偏好的旧记忆并标记 superseded_by
+                self._mark_superseded_memories(conn, item_id, content, metadata)
+
                 previous = conn.execute("SELECT item_id FROM items WHERE item_id<>? ORDER BY created_at DESC LIMIT 1", (item_id,)).fetchone()
                 if previous:
                     conn.execute("INSERT OR IGNORE INTO wiki_edges(source_node,target_node,link_type) VALUES (?,?,?)", (item_id, previous[0], "related_to"))
@@ -139,3 +142,62 @@ class MemoryConsolidator:
                 triplets.append((src, tgt, "configures"))
 
         return triplets
+
+    def _mark_superseded_memories(self, conn: sqlite3.Connection, new_item_id: str,
+                                  content: str, metadata: dict) -> int:
+        """Detect older conflicting/updated preferences in the same scope and mark them superseded."""
+        import re
+        update_cues = (
+            "改用", "以后用", "以后全用", "不再用", "换成", "改为", "不要再用", "已切换",
+            "switch to", "instead of", "no longer", "replace ", "from now on", "prefer ",
+        )
+        lowered = content.lower()
+        if not any(cue in lowered for cue in update_cues):
+            return 0
+
+        def _grams(text: str) -> set:
+            low = text.lower()
+            words = set(re.findall(r"[a-z0-9_]{2,}", low))
+            for run in re.findall(r"[\u4e00-\u9fff]{2,}", low):
+                for i in range(len(run) - 1):
+                    words.add(run[i:i + 2])
+            return words
+
+        new_grams = _grams(content)
+        if not new_grams:
+            return 0
+
+        tenant_id = metadata.get("tenant_id")
+        agent_id = metadata.get("agent_id")
+        rows = conn.execute(
+            "SELECT item_id, content, metadata_json FROM items WHERE item_id<>? ORDER BY created_at DESC LIMIT 50",
+            (new_item_id,),
+        ).fetchall()
+        superseded = 0
+        for old_id, old_content, old_meta_raw in rows:
+            try:
+                old_meta = json.loads(old_meta_raw or "{}")
+            except (ValueError, TypeError):
+                old_meta = {}
+            if old_meta.get("superseded_by"):
+                continue
+            if tenant_id is not None and old_meta.get("tenant_id") != tenant_id:
+                continue
+            if agent_id is not None and old_meta.get("agent_id") != agent_id:
+                continue
+            old_grams = _grams(old_content or "")
+            if not old_grams:
+                continue
+            overlap = len(new_grams & old_grams) / max(1, min(len(new_grams), len(old_grams)))
+            if overlap >= 0.35:
+                old_meta["superseded_by"] = new_item_id
+                conn.execute(
+                    "UPDATE items SET metadata_json=? WHERE item_id=?",
+                    (json.dumps(old_meta, ensure_ascii=False), old_id),
+                )
+                conn.execute(
+                    "INSERT OR IGNORE INTO wiki_edges(source_node, target_node, link_type) VALUES (?, ?, ?)",
+                    (new_item_id, old_id, "supersedes"),
+                )
+                superseded += 1
+        return superseded

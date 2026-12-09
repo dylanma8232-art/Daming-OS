@@ -37,6 +37,9 @@ CAPABILITIES: tuple[Capability, ...] = (
     Capability("command_and_meta_evolution", ("/xuexi", "meta-prompt", "plugin-container"), "hook/weekly"),
     Capability("path_rules", ("path_scoped_rules.py",), "retrieval/deploy"),
     Capability("golden_paths", ("golden_path.py",), "host/provider"),
+    Capability("mcp_active_memory", ("mcp_server.py",), "mcp/stdio"),
+    Capability("declarative_hooks", ("muse_hooks.py", ".muse/hooks.json", ".muse-plugin/plugin.json"), "hook/cli"),
+    Capability("self_update", ("updater.py",), "cli/daily"),
 )
 
 
@@ -54,7 +57,7 @@ def missing_runtime_triggers(runtime: object) -> List[str]:
     # 钩子/请求路径驱动，不需要调度作业。
     hooked = {"hot_capture", "hybrid_recall", "graph_activation", "semantic_cache", "context_compaction",
               "event_pipeline", "gep_detection", "approval", "safe_deploy", "command_and_meta_evolution",
-              "path_rules", "golden_paths"}
+              "path_rules", "golden_paths", "mcp_active_memory", "declarative_hooks", "self_update"}
     # 项 21：按 runtime.py 实际注册的调度作业（daily-maintenance / weekly-governance /
     # daily-digest / watchdog）映射能力，不再用 deep-sleep-agent / nightly-growth-pipeline
     # 等从未注册的陈旧作业名。

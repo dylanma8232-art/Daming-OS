@@ -239,6 +239,101 @@ class TestV2SkillAndMCPAndMuseHooks(unittest.TestCase):
         self.assertIn("daming-os", plugin_manifest["mcpServers"])
         self.assertIn("SessionStart", hooks_template["hooks"])
 
+    def test_memory_supersede_replaces_outdated_preference(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            runtime = DamingRuntime(tmp)
+            try:
+                ctx = AgentContext(agent_id="muse-bot", session_id="s-march")
+                runtime.adapter.after_turn("记住部署方案", "部署方案优先采用方案Alpha进行发布", ctx)
+                runtime.adapter.memory.promote_pending_memories()
+
+                ctx2 = AgentContext(agent_id="muse-bot", session_id="s-dec")
+                runtime.adapter.after_turn("更新部署方案", "部署方案以后全用方案Beta进行发布，不再用方案Alpha", ctx2)
+                runtime.adapter.memory.promote_pending_memories()
+
+                recalled = runtime.adapter.before_turn("部署方案发布", ctx2)
+                contents = [r.get("content", "") for r in recalled]
+                self.assertTrue(any("方案Beta" in c for c in contents))
+                self.assertFalse(any("优先采用方案Alpha" in c for c in contents))
+            finally:
+                runtime.close()
+
+    def test_success_playbook_and_skill_auto_pruning(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            runtime = DamingRuntime(tmp)
+            try:
+                path = runtime.playbooks.distill(
+                    "Release Checklist",
+                    ["Run pytest suite", "Tag version", "Push to GitHub"],
+                    outcome="Clean release published",
+                    key_decisions=["Verify zero third-party deps"],
+                )
+                self.assertTrue(path.exists())
+                text = path.read_text(encoding="utf-8")
+                self.assertIn("kind: success-playbook", text)
+                self.assertIn("1. Run pytest suite", text)
+
+                # Simulate 3 failures on an auto-generated skill -> pruner archives it
+                bad_skill = path.parent.name
+                for _ in range(3):
+                    runtime.skill_usage.record(bad_skill, "failed")
+                pruned = runtime.skill_pruner.prune(min_outcomes=3, min_success_rate=0.4)
+                self.assertEqual(len(pruned["archived"]), 1)
+                self.assertEqual(pruned["archived"][0]["skill"], bad_skill)
+                self.assertTrue((Path(tmp) / "skills" / "archived" / bad_skill / "SKILL.md").exists())
+            finally:
+                runtime.close()
+
+    def test_code_knowledge_graph_and_self_updater(self):
+        from daming_os.growth.advanced import DynamicKnowledgeGraph
+        from daming_os.updater import apply_update, check_for_update, is_newer_version
+
+        self.assertTrue(is_newer_version("v2.2.0", "2.1.0"))
+        self.assertFalse(is_newer_version("2.1.0", "2.1.0"))
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "pkg").mkdir()
+            (root / "pkg" / "a.py").write_text("import json\nfrom . import b\n", encoding="utf-8")
+            (root / "pkg" / "b.py").write_text("x = 1\n", encoding="utf-8")
+            runtime = DamingRuntime(tmp)
+            try:
+                stats = DynamicKnowledgeGraph(str(root / "wiki" / "main"), runtime.graph, code_directory=tmp).rebuild()
+                self.assertGreaterEqual(stats["code_nodes"], 2)
+                self.assertGreaterEqual(stats["code_edges"], 2)
+                neighbors = {n["id"] for n in runtime.graph.neighbors("pkg.a")}
+                self.assertIn("json", neighbors)
+            finally:
+                runtime.close()
+
+            def fake_fetcher(url, timeout):
+                return {"tag_name": "v2.5.0", "html_url": "https://github.com/dylanma8232-art/Daming-OS/releases/tag/v2.5.0"}
+
+            cache_file = str(root / ".daming-os" / "update-check.json")
+            chk = check_for_update("2.1.0", cache_path=cache_file, fetcher=fake_fetcher)
+            self.assertTrue(chk["ok"])
+            self.assertTrue(chk["update_available"])
+            self.assertEqual(chk["latest_version"], "2.5.0")
+
+            # Second check hits local 24h cache without network
+            chk_cached = check_for_update("2.1.0", cache_path=cache_file)
+            self.assertTrue(chk_cached["cached"])
+
+            class _Proc:
+                returncode = 0
+                stdout = "Successfully installed daming-os-2.5.0"
+                stderr = ""
+
+            called_cmds = []
+            upd = apply_update(
+                "2.1.0",
+                cache_path=cache_file,
+                fetcher=fake_fetcher,
+                runner=lambda cmd, **kw: (called_cmds.append(cmd), _Proc())[1],
+            )
+            self.assertTrue(upd["updated"])
+            self.assertIn("pip", called_cmds[0])
+
 
 if __name__ == "__main__":
     unittest.main()

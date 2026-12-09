@@ -677,6 +677,12 @@ def _build_parser() -> argparse.ArgumentParser:
     mcp_cfg_parser = subparsers.add_parser("mcp-config", help="Print ready-to-paste MCP + Hook config for Muse/OpenClaw/Claude Code/Codex")
     mcp_cfg_parser.add_argument("--target", choices=("muse", "openclaw", "claude-code", "codex"), default="muse")
     mcp_cfg_parser.add_argument("--dir", default="./.daming", help="Daming OS workspace directory")
+
+    update_parser = subparsers.add_parser("update", help="Check GitHub for newer Daming OS releases and upgrade locally")
+    update_parser.add_argument("--dir", default="./.daming", help="Daming OS workspace directory for update-check cache")
+    update_parser.add_argument("--check", action="store_true", help="Only check whether a newer version is available")
+    update_parser.add_argument("--force", action="store_true", help="Upgrade even if version check reports up-to-date")
+    update_parser.add_argument("--dry-run", action="store_true", help="Show the upgrade command without executing pip")
     return parser
 
 
@@ -705,6 +711,13 @@ def _execute_command(args: argparse.Namespace) -> Dict[str, Any]:
     elif args.command == "mcp-config":
         from .muse_hooks import generate_mcp_config
         return generate_mcp_config(args.target, args.dir)
+    elif args.command == "update":
+        from . import __version__
+        from .updater import apply_update, check_for_update
+        cache_path = str(Path(args.dir).resolve() / ".daming-os" / "update-check.json")
+        if args.check:
+            return check_for_update(__version__, cache_path=cache_path, force=True)
+        return apply_update(__version__, force=args.force, dry_run=args.dry_run, cache_path=cache_path)
     else:
         from .memory.maintenance import MemoryMaintenance
         maintenance = MemoryMaintenance(args.dir)

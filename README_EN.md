@@ -86,10 +86,10 @@ daming.after_turn("Check release gate constraints", "Verified.", session_id=sess
 
 | Subsystem | Key Capabilities | v2.0 Guarantees |
 |---|---|---|
-| **Active Memory MCP** | **Zero-dep stdio MCP Server** | 6 standard MCP tools for on-demand recall, storage, graph traversal, growth signals & skills |
-| **Declarative Hooks** | **`SessionStart` / `PostToolUse` / `Stop`** | Native Muse Code & Claude Code hook schema with post-compaction memory re-injection |
-| **Memory 3.0** | **Hot → Warm → Glacier + Knowledge Graph** | Cross-session recall by default, immediate hot-queue search, CJK bigram + FTS5 + optional LanceDB hybrid retrieval |
-| **Growth & Self-Healing 2.0** | **GEP Signals + Standard YAML `SKILL.md`** | Recurring failure clustering, 3-party council review, standard YAML `SKILL.md` distillation, AST sandbox & OTP-gated atomic rollback |
+| **Active Memory MCP** | **Zero-dep stdio MCP Server** | 10 standard MCP tools (recall, store, feedback, forget, graph, growth signals, skills, SOP playbook distillation, update check) |
+| **Declarative Hooks** | **`SessionStart` / `PostToolUse` / `Stop`** | Native Muse / Claude hook schema; tool mistakes are persisted immediately and trigger cross-process self-evolution |
+| **Memory 3.0 + Code KG** | **Hot → Warm → Glacier + Supersede** | Cross-session recall, immediate hot-queue search, automatic preference superseding, CJK bigram + FTS5 + AST code dependency graph |
+| **Growth & Self-Healing 2.0** | **Mistake Guardrails + Playbooks + Pruning** | Recurring failure guardrails, multi-step success playbooks (`SKILL.md`), weekly stale-skill pruning, OTP-gated rollback & `daming-os update` |
 
 ---
 
@@ -102,6 +102,7 @@ daming.after_turn("Check release gate constraints", "Verified.", session_id=sess
 | `daming-os hook <SessionStart\|PostToolUse\|Stop> --dir ./.daming` | Execute declarative lifecycle hooks from stdin JSON |
 | `daming-os install --host-dir .` | Install isolated `.daming/` state, `daming_bootstrap.py`, and run smoke check |
 | `daming-os init --dir ./.daming --integration muse` | Initialize workspace (`muse`, `openclaw`, `claude-code`, `codex`, `langgraph`, `generic`) |
+| `daming-os update [--check]` | Check GitHub releases/tags and self-update local installation |
 | `daming-os status / doctor / maintain / approvals` | Inspect health, consolidate memory, and manage OTP-gated evolution proposals |
 
 ---

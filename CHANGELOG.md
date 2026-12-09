@@ -2,6 +2,22 @@
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-09
+
+### Added
+
+- **记忆「以新换旧」（Supersede 冲突替代）**：整合新记忆时自动检测同作用域下的偏好/决策更新，标记旧记忆 `superseded_by` 并在知识图谱建立 `supersedes` 边，召回时自动屏蔽过期旧偏好。
+- **成功经验自动蒸馏「操作手册」**：新增 `SuccessPlaybookDistiller` 与 MCP 工具 `distill_playbook`，将跑通的多步骤复杂任务自动沉淀为标准 YAML `SKILL.md` 步骤卡。
+- **旧技能自动「瘦身淘汰」**：新增 `SkillLifecyclePruner` 并接入 `weekly-governance`，将持续报错或长期闲置的自动生成技能自动归档至 `skills/archived/`。
+- **代码知识图谱增强**：`DynamicKnowledgeGraph` 新增 Python AST 模块导入依赖索引，并与 `blueprint.py` 能力清单同步更新。
+- **一键检测与自更新 (`daming-os update`)**：新增零依赖 `updater.py`、`daming-os update [--check|--force|--dry-run]` 命令及 MCP `check_update` 工具（带 24h 本地缓存与离线 Fail-Open）。
+
+### Fixed
+
+- 修复 `WorkspaceProposalValidator` 与 `SyntaxVerifier` 对标准 YAML frontmatter `SKILL.md` 误拒的问题；
+- 修复 `semantic-cache.json` 与 `fallback-vectors.json` 并发写入非原子化的损坏风险；
+- 补齐 `memory_feedback` / `memory_forget` 自纠错记忆闭环与 `PostToolUse` 报错即时入避坑记忆 + 跨进程自进化。
+
 ## [2.0.0] - 2026-12-09
 
 ### Added

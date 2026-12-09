@@ -10,6 +10,6 @@ from .operations import HealthMonitor, ArchiveStore, GoldenPathStore
 from .scheduling import Scheduler, Heartbeat, HeartbeatRunner, ConfigGuard
 from .mcp_server import DamingMCPServer
 
-__version__ = "2.0.0"
+__version__ = "2.1.0"
 
 __all__ = ["AgentAdapter", "AgentContext", "DamingAdapter", "DamingHookBridge", "DamingRuntime", "DamingMCPServer", "Skill", "SkillLazyLoader", "MemoryPolicy", "MemoryScope", "EvolutionWorkflow", "QualityGate", "EmbeddingProvider", "OpenAICompatibleEmbeddingProvider", "HealthMonitor", "ArchiveStore", "GoldenPathStore", "Scheduler", "Heartbeat", "HeartbeatRunner", "ConfigGuard", "__version__"]

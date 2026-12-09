@@ -140,6 +140,37 @@ TOOLS: List[Dict[str, Any]] = [
             "required": ["item_id"],
         },
     },
+    {
+        "name": "distill_playbook",
+        "description": (
+            "Distill a verified multi-step successful task into a reusable YAML SKILL.md "
+            "playbook so the bot executes similar complex tasks smoothly in one shot."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "task_name": {"type": "string", "description": "Short name of the completed task"},
+                "steps": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "Ordered list of verified steps that succeeded",
+                },
+                "outcome": {"type": "string", "default": "verified"},
+                "key_decisions": {"type": "array", "items": {"type": "string"}},
+            },
+            "required": ["task_name", "steps"],
+        },
+    },
+    {
+        "name": "check_update",
+        "description": "Check GitHub for a newer release of Daming OS so the user or bot knows when to run `daming-os update`.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "force": {"type": "boolean", "default": False},
+            },
+        },
+    },
 ]
 
 
@@ -260,6 +291,20 @@ class DamingMCPServer:
                 raise ValueError("item_id is required")
             removed = self.runtime.adapter.memory.forget(item_id)
             return {"forgotten": removed, "item_id": item_id}
+
+        if name == "distill_playbook":
+            task_name = str(args.get("task_name", "")).strip()
+            steps = args.get("steps") if isinstance(args.get("steps"), list) else []
+            key_decisions = args.get("key_decisions") if isinstance(args.get("key_decisions"), list) else None
+            outcome = str(args.get("outcome", "verified"))
+            path = self.runtime.playbooks.distill(task_name, steps, outcome=outcome, key_decisions=key_decisions)
+            self.runtime.skills.discover()
+            return {"distilled": True, "skill": path.parent.name, "path": str(path)}
+
+        if name == "check_update":
+            from .updater import check_for_update
+            cache_path = str(self.runtime.workspace / ".daming-os" / "update-check.json")
+            return check_for_update(self.version, cache_path=cache_path, force=bool(args.get("force", False)))
 
         raise KeyError(f"Unknown MCP tool: {name}")
 

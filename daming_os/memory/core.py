@@ -298,6 +298,8 @@ class MemorySystem:
             if meta:
                 if not visible_to_scope(meta.get("metadata", {}), scope):
                     continue
+                if meta.get("metadata", {}).get("superseded_by"):
+                    continue
                 if self.policy.is_expired(meta.get("metadata", {})):
                     continue
             valid_results.append(item)
@@ -334,6 +336,8 @@ class MemorySystem:
                 continue
             if meta:
                 if not visible_to_scope(meta.get("metadata", {}), scope):
+                    continue
+                if meta.get("metadata", {}).get("superseded_by"):
                     continue
                 if self.policy.is_expired(meta.get("metadata", {})):
                     continue

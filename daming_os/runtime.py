@@ -31,7 +31,7 @@ from .growth.deployment import AtomicWorkspaceDeployer, SyntaxVerifier, Workspac
 from .growth.advanced import (GrowthEventPipeline, MetaPromptRewriter, ThreePartyCouncil,
                               WorkflowDistillation, XuexiCommandListener)
 from .memory.graph import KnowledgeGraph
-from .growth.learning import ExperienceStore
+from .growth.learning import ExperienceStore, SkillLifecyclePruner, SuccessPlaybookDistiller
 from .memory.extended import (DeepSleepMaintenance, FileTracker, MemoryHealthcheck, SessionCleaner,
                               SessionWatchdog, SicaGuard, VersionManager)
 from .memory.migration import MemoryMigrator
@@ -114,6 +114,12 @@ class DamingRuntime:
         self.growth_pipeline = GrowthEventPipeline(self.experiences)
         self.workflow_distillation = WorkflowDistillation(
             self.experiences, str(self.workspace / "skills" / "auto-generated"))
+        self.playbooks = SuccessPlaybookDistiller(str(self.workspace / "skills" / "auto-generated"))
+        self.skill_pruner = SkillLifecyclePruner(
+            str(self.workspace / "skills" / "auto-generated"),
+            str(self.workspace / "skills" / "archived"),
+            str(self.workspace / "memory" / "skill-usage.jsonl"),
+        )
         self.meta_prompt = MetaPromptRewriter(str(self.workspace / "memory" / "meta-prompts"), self.proposals)
         self.xuexi = XuexiCommandListener(self.experiences)
         self.council = ThreePartyCouncil(str(self.workspace / "memory" / "council-audit.jsonl"))
@@ -236,6 +242,7 @@ class DamingRuntime:
             ("proactive_inspector", self._inspect_growth),
             ("growth_experiences", self._extract_growth_experiences),
             ("workflow_distillation", self._distill_workflows),
+            ("skill_pruning", self.skill_pruner.prune),
             ("meta_prompt", self._rewrite_meta_prompt),
             ("weekly_review", lambda: self.reviews.review("weekly", self._events(7))),
             ("glacier_archive", self._archive_memory),
@@ -306,10 +313,14 @@ class DamingRuntime:
         return {"replayed": self.adapter.growth_detector.reconcile(self._events(1))}
 
     def _refresh_graph(self) -> Dict[str, Any]:
-        # Wikitext edges and automatic consolidation both write the single
-        # ``wiki_edges`` table consumed by graph-spreading recall.
+        # Wikitext edges, code module imports, and automatic consolidation all
+        # write the single ``wiki_edges`` table consumed by graph-spreading recall.
         from .growth.advanced import DynamicKnowledgeGraph
-        return DynamicKnowledgeGraph(str(self.workspace / "wiki" / "main"), self.graph).rebuild()
+        return DynamicKnowledgeGraph(
+            str(self.workspace / "wiki" / "main"),
+            self.graph,
+            code_directory=str(self.workspace),
+        ).rebuild()
 
     def _track_files(self) -> Dict[str, Any]:
         files = [str(path) for path in self.workspace.rglob("*.py")] + [str(path) for path in self.workspace.rglob("SKILL.md")]

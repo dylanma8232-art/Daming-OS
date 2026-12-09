@@ -98,12 +98,12 @@ Daming-OS 通过统一事件总线将 **记忆系统 3.0** 与 **成长自愈系
 
 | 核心子系统 | 关键能力模块 | v2.0 工程实现与边界保障 |
 |---|---|---|
-| **Active Memory MCP** | **零依赖 stdio MCP Server** | 原生暴露 8 个标准 MCP 工具（召回/写入/强化反馈/遗忘纠错/图谱/成长信号/技能懒加载），无需改宿主源码 |
-| **Muse / Claude Hooks** | **`SessionStart` / `PostToolUse` / `Stop`** | 会话启动与压缩后自动重注入长期记忆；工具报错自动入队 GEP；每轮结束自动沉淀经验 |
-| **记忆系统 3.0** | **Hot → Warm → Glacier 三层架构** | 默认**跨会话长期召回**与**写入即刻可搜**；SQLite FTS5 + 零依赖中文 bigram 检索 + 可选向量混合召回；支持 Glacier 无损归档 |
-| **知识图谱扩散** | **统一 `wiki_edges` 动态权重图** | 按关系边动态赋权（`depends_on=1.0` / `causes=0.9` / `extends=0.8`）执行激活扩散，支持双向同步 |
-| **成长与自愈 2.0** | **五类 GEP 信号 + 标准 `SKILL.md` 蒸馏** | 指数衰减评估重复异常，红蓝白三方审议合成补丁；高频经验自动蒸馏为标准 YAML `SKILL.md` 供 Muse / MuseBot / OpenClaw 直接导入 |
-| **安全演化与脱敏** | **AST 沙箱 + 一次性 OTP + 冷备回滚** | 写入前自动脱敏密钥/Token；自修改提案必须经沙箱校验 + 一次性 OTP 放行，校验失败原子回滚 |
+| **Active Memory MCP** | **零依赖 stdio MCP Server** | 原生暴露 10 个标准 MCP 工具（召回/写入/强化反馈/遗忘纠错/图谱/成长信号/技能懒加载/SOP 蒸馏/版本检查），无需改宿主源码 |
+| **Muse / Claude Hooks** | **`SessionStart` / `PostToolUse` / `Stop`** | 会话启动与压缩后自动重注入长期记忆；工具报错**立刻入避坑记忆**并跨进程触发进化；每轮结束自动沉淀经验 |
+| **记忆系统 3.0** | **Hot → Warm → Glacier + 以新换旧** | 默认**跨会话长期召回**与**写入即刻可搜**；新偏好自动覆盖冲突旧偏好（`supersedes`）；SQLite FTS5 + 零依赖中文 bigram + 可选向量混合召回 |
+| **代码与知识图谱** | **统一 `wiki_edges` 动态权重图** | 同时索引 Markdown 双链与 Python AST 模块导入依赖，按关系边动态赋权执行激活扩散 |
+| **成长与自愈 2.0** | **GEP 避坑 + 成功手册 + 技能瘦身** | 重复报错自动提炼避坑规则；成功多步任务自动蒸馏 YAML `SKILL.md` 操作手册；退化或长期闲置技能每周自动归档瘦身 |
+| **安全演化与自更新** | **AST 沙箱 + 一次性 OTP + 一键自更新** | 写入前自动脱敏密钥/Token；自修改提案必须经沙箱校验 + 一次性 OTP 放行；内置 `daming-os update` 自动检测 GitHub 新版并一键升级 |
 
 ---
 
@@ -166,6 +166,7 @@ runtime.start_scheduler(poll_seconds=30)
 | `daming-os hook <SessionStart\|PostToolUse\|Stop> --dir ./.daming` | 供 `.muse/hooks.json` 调用的声明式生命周期 Hook 入口 |
 | `daming-os install --host-dir .` | 在 Python 宿主目录生成隔离 `.daming/` 状态区、`daming_bootstrap.py` 并执行冒烟自检 |
 | `daming-os init --dir ./.daming --integration muse` | 初始化独立工作区配置（支持 `muse` / `openclaw` / `claude-code` / `codex` / `langgraph` / `generic`） |
+| `daming-os update [--check]` | 检测 GitHub 最新版本并一键自动升级本地 Daming-OS |
 | `daming-os status --dir ./.daming` | 查看当前工作区清单、后台调度任务状态与最近运行回执 |
 | `daming-os doctor --dir ./.daming` | 执行存储读写、索引完整性与配置漂移健康体检 |
 | `daming-os maintain --dir ./.daming --consolidate` | 手动触发近期记忆回顾与冷温层整合 |

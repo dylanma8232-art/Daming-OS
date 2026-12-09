@@ -246,12 +246,13 @@ class XuexiCommandListener:
 
 
 class DynamicKnowledgeGraph:
-    """Extract Markdown wikilinks and atomically rebuild a portable graph store."""
+    """Extract Markdown wikilinks and Python module import edges into the portable graph store."""
     LINK = re.compile(r"\[\[([^\]]+)\]\]")
 
-    def __init__(self, wiki_directory: str, graph: Any):
+    def __init__(self, wiki_directory: str, graph: Any, code_directory: Optional[str] = None):
         self.wiki_directory = Path(wiki_directory)
         self.graph = graph
+        self.code_directory = Path(code_directory) if code_directory else None
 
     def rebuild(self) -> Dict[str, int]:
         nodes = edges = 0
@@ -263,4 +264,36 @@ class DynamicKnowledgeGraph:
                 target_id = target_path.stem if target_path.exists() else Path(target.strip()).stem
                 self.graph.link(source, target_id, "wikilink", .8)
                 edges += 1
-        return {"nodes": nodes, "edges": edges}
+        code_stats = self.index_python_modules(self.code_directory) if self.code_directory else {"code_nodes": 0, "code_edges": 0}
+        return {"nodes": nodes + code_stats["code_nodes"], "edges": edges + code_stats["code_edges"], **code_stats}
+
+    def index_python_modules(self, root: Optional[Path]) -> Dict[str, int]:
+        """Parse Python AST imports to keep the code knowledge graph up to date."""
+        import ast
+        if root is None or not root.exists():
+            return {"code_nodes": 0, "code_edges": 0}
+        code_nodes = code_edges = 0
+        for py_file in root.rglob("*.py"):
+            if any(part.startswith(".") or part == "__pycache__" for part in py_file.parts):
+                continue
+            try:
+                tree = ast.parse(py_file.read_text(encoding="utf-8"))
+            except (OSError, SyntaxError):
+                continue
+            rel = py_file.relative_to(root).with_suffix("")
+            module_name = ".".join(rel.parts)
+            code_nodes += 1
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Import):
+                    for alias in node.names:
+                        self.graph.link(module_name, alias.name, "depends_on", 1.0)
+                        code_edges += 1
+                elif isinstance(node, ast.ImportFrom):
+                    target = node.module or ""
+                    if node.level > 0:
+                        prefix = rel.parts[:-node.level]
+                        target = ".".join((*prefix, target)) if target else ".".join(prefix)
+                    if target:
+                        self.graph.link(module_name, target, "depends_on", 1.0)
+                        code_edges += 1
+        return {"code_nodes": code_nodes, "code_edges": code_edges}
