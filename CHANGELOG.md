@@ -305,3 +305,52 @@ All notable changes to this project will be documented in this file.
 - daming_os/growth/workflow.py
 - daming_os/memory/cache.py.orig
 - tests/test_sandbox_security.py
+
+## 2026-12-12 15:23 迭代
+
+- **PR**：133 feat(muse): add scoped multilingual recall, active skills and verified playbook feedback
+- **链接**：https://github.com/dylanma8232-art/Daming-OS/pull/133
+- **改动文件**：
+- .gitignore
+- .muse-plugin/plugin.json
+- .muse/hooks.json
+- CHANGELOG.md
+- MUSE.md
+- MUSE_R3.md
+- MUSE_R4.md
+- README.md
+- README.zh-CN.md
+- README_EN.md
+- benchmarks/muse_continuity.py
+- benchmarks/muse_holdout.py
+- benchmarks/muse_replay.py
+- benchmarks/muse_router.py
+- benchmarks/muse_rule_change.py
+- benchmarks/muse_skill_holdout.py
+- benchmarks/muse_transfer.py
+- benchmarks/muse_year.py
+- benchmarks/results/r4/skill-r3.json
+- benchmarks/results/r4/skill-r4-model.json
+- benchmarks/results/r4/skill-r4.json
+- benchmarks/results/r4/year-r3.json
+- benchmarks/results/r4/year-r4-model.json
+- benchmarks/results/r4/year-r4.json
+- daming_os/cli.py
+- daming_os/mcp_server.py
+- daming_os/memory/consolidator.py
+- daming_os/memory/core.py
+- daming_os/memory/db.py
+- daming_os/memory/governance.py
+- daming_os/memory/warm.py
+- daming_os/muse_hooks.py
+- daming_os/muse_learning.py
+- daming_os/muse_personal.py
+- daming_os/muse_semantic.py
+- daming_os/resources/daming-memory/SKILL.md
+- daming_os/resources/daming-recall/SKILL.md
+- daming_os/runtime.py
+- setup.py
+- tests/test_muse_acceptance.py
+- tests/test_muse_r3.py
+- tests/test_muse_r4.py
+- tests/test_v2_muse_mcp_and_recall.py
