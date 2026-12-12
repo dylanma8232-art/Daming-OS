@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "daming-os hook SessionStart --dir ./.daming"
+            "command": "daming-os hook SessionStart --dir ./.daming --agent-id muse"
           }
         ]
       }
@@ -16,7 +16,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "daming-os hook PostToolUse --dir ./.daming"
+            "command": "daming-os hook PostToolUse --dir ./.daming --agent-id muse"
           }
         ]
       }
@@ -26,7 +26,27 @@
         "hooks": [
           {
             "type": "command",
-            "command": "daming-os hook Stop --dir ./.daming"
+            "command": "daming-os hook Stop --dir ./.daming --agent-id muse"
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "daming-os hook UserPromptSubmit --dir ./.daming --agent-id muse"
+          }
+        ]
+      }
+    ],
+    "PostToolUseFailure": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "daming-os hook PostToolUseFailure --dir ./.daming --agent-id muse"
           }
         ]
       }

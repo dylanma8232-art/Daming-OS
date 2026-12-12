@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Optional
 from ..config import config
 from .embeddings import EmbeddingProvider
+from .db import topic_matches
 from .warm import upsert_memory
 
 logger = logging.getLogger("daming_os.memory.consolidator")
@@ -31,6 +32,10 @@ class MemoryConsolidator:
         columns = {row[1] for row in conn.execute("PRAGMA table_info(items)")}
         if "metadata_json" not in columns:
             conn.execute("ALTER TABLE items ADD COLUMN metadata_json TEXT DEFAULT '{}'")
+        conn.execute("CREATE INDEX IF NOT EXISTS items_by_date ON items(created_at DESC)")
+        conn.execute("""CREATE TABLE IF NOT EXISTS current_preferences (
+            tenant TEXT NOT NULL, agent TEXT NOT NULL, topic TEXT NOT NULL,
+            item_id TEXT NOT NULL, PRIMARY KEY (tenant, agent, topic))""")
         conn.execute("CREATE VIRTUAL TABLE IF NOT EXISTS memory_fts USING fts5(item_id, content)")
         conn.execute("CREATE TABLE IF NOT EXISTS wiki_edges (source_node TEXT NOT NULL, target_node TEXT NOT NULL, link_type TEXT NOT NULL DEFAULT 'related_to', PRIMARY KEY(source_node, target_node, link_type))")
         conn.execute("CREATE TABLE IF NOT EXISTS incoming_memories (id INTEGER PRIMARY KEY AUTOINCREMENT, session_key TEXT, data_json TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP)")
@@ -48,6 +53,10 @@ class MemoryConsolidator:
             sess_id = metadata.get("session_id") or ""
             scope_str = f"{tenant_id}:{agent_id}:{sess_id}" if (tenant_id or agent_id) else session_key
             item_id = hashlib.sha256(f"{scope_str}:{session_key}:{content}".encode()).hexdigest()
+            if metadata.get("preference_key"):
+                metadata["preference_queue_id"] = row_id
+                # A queued retry keeps its id. A later A → B → A correction gets a new id.
+                item_id = hashlib.sha256(f"{item_id}:{row_id}".encode()).hexdigest()
             exists = conn.execute("SELECT 1 FROM items WHERE item_id=?", (item_id,)).fetchone()
             if not exists:
                 title = content.replace("\n", " ")[:80]
@@ -152,6 +161,38 @@ class MemoryConsolidator:
             "switch to", "instead of", "no longer", "replace ", "from now on", "prefer ",
         )
         lowered = content.lower()
+        key = metadata.get("preference_key")
+        if key:
+            scope = (metadata.get("tenant_id") or "", metadata.get("agent_id") or "", key)
+            previous = conn.execute(
+                "SELECT item_id FROM current_preferences WHERE tenant=? AND agent=? AND topic=?", scope
+            ).fetchone()
+            conn.execute("INSERT OR REPLACE INTO current_preferences VALUES (?,?,?,?)", (*scope, new_item_id))
+            if not previous:
+                # The first explicit preference retires older Stop transcripts in the
+                # same scope. Forgetting the new value must not restore those turns.
+                retired = 0
+                rows = conn.execute(
+                    "SELECT item_id, content, metadata_json FROM items WHERE metadata_json LIKE '%hook_stop%'"
+                ).fetchall()
+                for old_id, text, raw in rows:
+                    try:
+                        meta = json.loads(raw)
+                    except (ValueError, TypeError):
+                        continue
+                    if not isinstance(meta, dict) or meta.get("source") != "hook_stop" or meta.get("superseded_by"):
+                        continue
+                    if (meta.get("tenant_id") or "", meta.get("agent_id") or "") != scope[:2]:
+                        continue
+                    if topic_matches(key, text or ""):
+                        self._supersede(conn, old_id, meta, new_item_id)
+                        retired += 1
+                return retired
+            row = conn.execute("SELECT metadata_json FROM items WHERE item_id=?", previous).fetchone()
+            if not row:
+                return 0
+            self._supersede(conn, previous[0], json.loads(row[0]), new_item_id)
+            return 1
         if not any(cue in lowered for cue in update_cues):
             return 0
 
@@ -169,10 +210,8 @@ class MemoryConsolidator:
 
         tenant_id = metadata.get("tenant_id")
         agent_id = metadata.get("agent_id")
-        rows = conn.execute(
-            "SELECT item_id, content, metadata_json FROM items WHERE item_id<>? ORDER BY created_at DESC LIMIT 50",
-            (new_item_id,),
-        ).fetchall()
+        sql = "SELECT item_id, content, metadata_json FROM items WHERE item_id<>?"
+        rows = conn.execute(sql + " ORDER BY created_at DESC LIMIT 50", (new_item_id,)).fetchall()
         superseded = 0
         for old_id, old_content, old_meta_raw in rows:
             try:
@@ -181,23 +220,25 @@ class MemoryConsolidator:
                 old_meta = {}
             if old_meta.get("superseded_by"):
                 continue
-            if tenant_id is not None and old_meta.get("tenant_id") != tenant_id:
+            if old_meta.get("tenant_id") != tenant_id or old_meta.get("agent_id") != agent_id:
                 continue
-            if agent_id is not None and old_meta.get("agent_id") != agent_id:
+            if old_meta.get("preference_key") != key:
                 continue
             old_grams = _grams(old_content or "")
-            if not old_grams:
-                continue
             overlap = len(new_grams & old_grams) / max(1, min(len(new_grams), len(old_grams)))
             if overlap >= 0.35:
-                old_meta["superseded_by"] = new_item_id
-                conn.execute(
-                    "UPDATE items SET metadata_json=? WHERE item_id=?",
-                    (json.dumps(old_meta, ensure_ascii=False), old_id),
-                )
-                conn.execute(
-                    "INSERT OR IGNORE INTO wiki_edges(source_node, target_node, link_type) VALUES (?, ?, ?)",
-                    (new_item_id, old_id, "supersedes"),
-                )
+                self._supersede(conn, old_id, old_meta, new_item_id)
                 superseded += 1
         return superseded
+
+    @staticmethod
+    def _supersede(conn, old_id, old_meta, new_item_id):
+        old_meta["superseded_by"] = new_item_id
+        conn.execute(
+            "UPDATE items SET metadata_json=? WHERE item_id=?",
+            (json.dumps(old_meta, ensure_ascii=False), old_id),
+        )
+        conn.execute(
+            "INSERT OR IGNORE INTO wiki_edges(source_node, target_node, link_type) VALUES (?, ?, ?)",
+            (new_item_id, old_id, "supersedes"),
+        )

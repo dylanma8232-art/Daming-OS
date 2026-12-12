@@ -10,7 +10,7 @@ from typing import Any, Dict, Iterable, Optional, Tuple
 _SECRET_PATTERNS = (
     # Common credentials.  The replacement intentionally preserves no secret text.
     re.compile(r"(?i)(api[_-]?key|access[_-]?token|token|secret|password)\s*([:=])\s*[^\s,;]+"),
-    re.compile(r"\b(?:sk|ghp|xoxb)-[A-Za-z0-9_\-]{16,}\b"),
+    re.compile(r"\b(?:(?:sk|ghp|xoxb)-|ghp_|github_pat_)[A-Za-z0-9_\-]{16,}\b"),
 )
 
 
@@ -57,7 +57,7 @@ class MemoryPolicy:
         now: Optional[datetime] = None,
     ) -> Tuple[str, Dict[str, Any]]:
         """Return a bounded, redacted record ready for durable storage."""
-        clean_content = self._redact(str(content))[:self.max_content_chars]
+        clean_content = self.redact(str(content))[:self.max_content_chars]
         clean_metadata = self._redact_mapping(metadata or {})
         if scope:
             clean_metadata.update(scope.as_metadata())
@@ -79,7 +79,7 @@ class MemoryPolicy:
             expiry = expiry.replace(tzinfo=timezone.utc)
         return expiry <= (now or datetime.now(timezone.utc))
 
-    def _redact(self, value: str) -> str:
+    def redact(self, value: str) -> str:
         if not self.redact_secrets:
             return value
         redacted = value
@@ -90,7 +90,7 @@ class MemoryPolicy:
     def _redact_mapping(self, value: Dict[str, Any]) -> Dict[str, Any]:
         def clean(item: Any) -> Any:
             if isinstance(item, str):
-                return self._redact(item)
+                return self.redact(item)
             if isinstance(item, dict):
                 return {str(key): clean(nested) for key, nested in item.items()}
             if isinstance(item, (list, tuple)):

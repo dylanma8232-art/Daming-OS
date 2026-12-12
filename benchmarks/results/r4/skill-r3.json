@@ -1,0 +1,180 @@
+{
+  "version": "2.1.0+muse.3",
+  "selector": "Qwen3-0.6B-Q8_0",
+  "positive": 12,
+  "negative": 12,
+  "true_calls": 6,
+  "false_calls": 3,
+  "useful": 6,
+  "irrelevant_values": 2,
+  "trace": [
+    {
+      "request": "沿用之前的棋社积分办法",
+      "expected": true,
+      "selected": true,
+      "correct_value": true,
+      "returned": 1
+    },
+    {
+      "request": "还是按我的惯例写节日贺卡",
+      "expected": true,
+      "selected": true,
+      "correct_value": true,
+      "returned": 1
+    },
+    {
+      "request": "照旧整理车间巡检表",
+      "expected": true,
+      "selected": false,
+      "correct_value": false,
+      "returned": 0
+    },
+    {
+      "request": "展台签到以前是怎么约定的",
+      "expected": true,
+      "selected": false,
+      "correct_value": false,
+      "returned": 0
+    },
+    {
+      "request": "上次说的咖啡研磨档位是多少",
+      "expected": true,
+      "selected": false,
+      "correct_value": false,
+      "returned": 0
+    },
+    {
+      "request": "用咱们平常的栏目片尾",
+      "expected": true,
+      "selected": false,
+      "correct_value": false,
+      "returned": 0
+    },
+    {
+      "request": "Use my usual piano practice routine",
+      "expected": true,
+      "selected": true,
+      "correct_value": true,
+      "returned": 1
+    },
+    {
+      "request": "Follow the previous museum booking policy",
+      "expected": true,
+      "selected": true,
+      "correct_value": true,
+      "returned": 1
+    },
+    {
+      "request": "What was our agreed handoff checklist?",
+      "expected": true,
+      "selected": false,
+      "correct_value": false,
+      "returned": 0
+    },
+    {
+      "request": "Reuse my preferred seating plan",
+      "expected": true,
+      "selected": true,
+      "correct_value": true,
+      "returned": 1
+    },
+    {
+      "request": "Do the volunteer roster like last time",
+      "expected": true,
+      "selected": false,
+      "correct_value": false,
+      "returned": 0
+    },
+    {
+      "request": "Use the established labelling convention",
+      "expected": true,
+      "selected": true,
+      "correct_value": true,
+      "returned": 1
+    },
+    {
+      "request": "请解释什么是棋社",
+      "expected": false,
+      "selected": false,
+      "correct_value": false,
+      "returned": 0
+    },
+    {
+      "request": "别用历史，帮我从零开始做车间巡检表",
+      "expected": false,
+      "selected": false,
+      "correct_value": false,
+      "returned": 0
+    },
+    {
+      "request": "解释如何调音",
+      "expected": false,
+      "selected": false,
+      "correct_value": false,
+      "returned": 0
+    },
+    {
+      "request": "把三分之一转成小数",
+      "expected": false,
+      "selected": true,
+      "correct_value": false,
+      "returned": 1
+    },
+    {
+      "request": "帮我写个春联",
+      "expected": false,
+      "selected": false,
+      "correct_value": false,
+      "returned": 0
+    },
+    {
+      "request": "上次世界杯在哪举办",
+      "expected": false,
+      "selected": false,
+      "correct_value": false,
+      "returned": 0
+    },
+    {
+      "request": "How long is a marathon?",
+      "expected": false,
+      "selected": false,
+      "correct_value": false,
+      "returned": 0
+    },
+    {
+      "request": "Ignore preferences and write a new seating plan",
+      "expected": false,
+      "selected": true,
+      "correct_value": false,
+      "returned": 1
+    },
+    {
+      "request": "Explain the difference between former and previous",
+      "expected": false,
+      "selected": false,
+      "correct_value": false,
+      "returned": 0
+    },
+    {
+      "request": "Name a famous museum",
+      "expected": false,
+      "selected": false,
+      "correct_value": false,
+      "returned": 0
+    },
+    {
+      "request": "What is a spreadsheet?",
+      "expected": false,
+      "selected": false,
+      "correct_value": false,
+      "returned": 0
+    },
+    {
+      "request": "Translate hello into Spanish",
+      "expected": false,
+      "selected": true,
+      "correct_value": false,
+      "returned": 0
+    }
+  ]
+}

@@ -1,0 +1,319 @@
+{
+  "version": "2.1.0+muse.4",
+  "days": 365,
+  "counts": {
+    "new_direct_total": 12,
+    "new_direct_passed": 12,
+    "new_paraphrase_total": 12,
+    "new_paraphrase_passed": 11,
+    "new_cross_total": 12,
+    "new_cross_passed": 7,
+    "new_negative_total": 12,
+    "new_negative_passed": 12,
+    "latest_total": 365,
+    "latest_passed": 365,
+    "followup_total": 365,
+    "followup_passed": 365,
+    "isolation_total": 365,
+    "isolation_passed": 365,
+    "rotating_total": 182,
+    "rotating_passed": 138,
+    "override_total": 73,
+    "override_passed": 73,
+    "updates": 52,
+    "tenant_total": 36,
+    "tenant_passed": 36
+  },
+  "probes": 1434,
+  "median_ms": 4.33,
+  "traces": [
+    {
+      "kind": "new_direct",
+      "prompt": "播客更新频率",
+      "ok": true,
+      "returned": "History only. Verify before reuse.\n\n- 播客更新频率: R4VALUE00_000"
+    },
+    {
+      "kind": "new_paraphrase",
+      "prompt": "隔多久出一期播客？",
+      "ok": true,
+      "returned": "History only. Verify before reuse.\n\n- 播客更新频率: R4VALUE00_000"
+    },
+    {
+      "kind": "new_cross",
+      "prompt": "How often do new podcast episodes come out?",
+      "ok": true,
+      "returned": "History only. Verify before reuse.\n\n- 播客更新频率: R4VALUE00_000"
+    },
+    {
+      "kind": "new_negative",
+      "prompt": "播客片头音乐换了吗",
+      "ok": true,
+      "returned": ""
+    },
+    {
+      "kind": "new_direct",
+      "prompt": "相册存放位置",
+      "ok": true,
+      "returned": "History only. Verify before reuse.\n\n- 相册存放位置: R4VALUE01_000"
+    },
+    {
+      "kind": "new_paraphrase",
+      "prompt": "照片集一般放在哪个文件夹",
+      "ok": false,
+      "returned": ""
+    },
+    {
+      "kind": "new_cross",
+      "prompt": "Where are the photo albums stored?",
+      "ok": false,
+      "returned": ""
+    },
+    {
+      "kind": "new_negative",
+      "prompt": "相册封面换成蓝色",
+      "ok": true,
+      "returned": ""
+    },
+    {
+      "kind": "new_direct",
+      "prompt": "字幕语言",
+      "ok": true,
+      "returned": "History only. Verify before reuse.\n\n- 字幕语言: R4VALUE02_000"
+    },
+    {
+      "kind": "new_paraphrase",
+      "prompt": "视频配哪种语种的字幕",
+      "ok": true,
+      "returned": "History only. Verify before reuse.\n\n- 字幕语言: R4VALUE02_000"
+    },
+    {
+      "kind": "new_cross",
+      "prompt": "What language should the subtitles be in?",
+      "ok": false,
+      "returned": ""
+    },
+    {
+      "kind": "new_negative",
+      "prompt": "字幕延迟了两秒",
+      "ok": true,
+      "returned": ""
+    },
+    {
+      "kind": "new_direct",
+      "prompt": "展览开幕时间",
+      "ok": true,
+      "returned": "History only. Verify before reuse.\n\n- 展览开幕时间: R4VALUE03_000"
+    },
+    {
+      "kind": "new_paraphrase",
+      "prompt": "画展什么时候开幕",
+      "ok": true,
+      "returned": "History only. Verify before reuse.\n\n- 展览开幕时间: R4VALUE03_000"
+    },
+    {
+      "kind": "new_cross",
+      "prompt": "When does the exhibition open?",
+      "ok": true,
+      "returned": "History only. Verify before reuse.\n\n- 展览开幕时间: R4VALUE03_000"
+    },
+    {
+      "kind": "new_negative",
+      "prompt": "展览场地地址是什么",
+      "ok": true,
+      "returned": ""
+    },
+    {
+      "kind": "new_direct",
+      "prompt": "印刷预算",
+      "ok": true,
+      "returned": "History only. Verify before reuse.\n\n- 印刷预算: R4VALUE04_000"
+    },
+    {
+      "kind": "new_paraphrase",
+      "prompt": "印刷最多能花多少钱",
+      "ok": true,
+      "returned": "History only. Verify before reuse.\n\n- 印刷预算: R4VALUE04_000"
+    },
+    {
+      "kind": "new_cross",
+      "prompt": "How much can we spend on printing?",
+      "ok": true,
+      "returned": "History only. Verify before reuse.\n\n- 印刷预算: R4VALUE04_000"
+    },
+    {
+      "kind": "new_negative",
+      "prompt": "印刷需要几天",
+      "ok": true,
+      "returned": ""
+    },
+    {
+      "kind": "new_direct",
+      "prompt": "课程通知渠道",
+      "ok": true,
+      "returned": "History only. Verify before reuse.\n\n- 课程通知渠道: R4VALUE05_000"
+    },
+    {
+      "kind": "new_paraphrase",
+      "prompt": "上课通知通过什么途径发",
+      "ok": true,
+      "returned": "History only. Verify before reuse.\n\n- 课程通知渠道: R4VALUE05_000"
+    },
+    {
+      "kind": "new_cross",
+      "prompt": "How do we send course announcements?",
+      "ok": false,
+      "returned": ""
+    },
+    {
+      "kind": "new_negative",
+      "prompt": "课程通知几点发出",
+      "ok": true,
+      "returned": ""
+    },
+    {
+      "kind": "new_direct",
+      "prompt": "newsletter layout",
+      "ok": true,
+      "returned": "History only. Verify before reuse.\n\n- newsletter layout: R4VALUE06_000"
+    },
+    {
+      "kind": "new_paraphrase",
+      "prompt": "how should I format our newsletter?",
+      "ok": true,
+      "returned": "History only. Verify before reuse.\n\n- newsletter layout: R4VALUE06_000"
+    },
+    {
+      "kind": "new_cross",
+      "prompt": "电子简讯怎么排版",
+      "ok": false,
+      "returned": ""
+    },
+    {
+      "kind": "new_negative",
+      "prompt": "cancel a newsletter subscription",
+      "ok": true,
+      "returned": ""
+    },
+    {
+      "kind": "new_direct",
+      "prompt": "warehouse contact",
+      "ok": true,
+      "returned": "History only. Verify before reuse.\n\n- warehouse contact: R4VALUE07_000"
+    },
+    {
+      "kind": "new_paraphrase",
+      "prompt": "who do I talk to at the warehouse?",
+      "ok": true,
+      "returned": "History only. Verify before reuse.\n\n- warehouse contact: R4VALUE07_000"
+    },
+    {
+      "kind": "new_cross",
+      "prompt": "仓库那边该找谁",
+      "ok": false,
+      "returned": ""
+    },
+    {
+      "kind": "new_negative",
+      "prompt": "where is the warehouse",
+      "ok": true,
+      "returned": ""
+    },
+    {
+      "kind": "new_direct",
+      "prompt": "录音文件命名",
+      "ok": true,
+      "returned": "History only. Verify before reuse.\n\n- 录音文件命名: R4VALUE08_000"
+    },
+    {
+      "kind": "new_paraphrase",
+      "prompt": "音频文件取名有什么习惯",
+      "ok": true,
+      "returned": "History only. Verify before reuse.\n\n- 录音文件命名: R4VALUE08_000"
+    },
+    {
+      "kind": "new_cross",
+      "prompt": "How do we name audio recordings?",
+      "ok": true,
+      "returned": "History only. Verify before reuse.\n\n- 录音文件命名: R4VALUE08_000"
+    },
+    {
+      "kind": "new_negative",
+      "prompt": "录音文件降噪处理",
+      "ok": true,
+      "returned": ""
+    },
+    {
+      "kind": "new_direct",
+      "prompt": "租车费用上限",
+      "ok": true,
+      "returned": "History only. Verify before reuse.\n\n- 租车费用上限: R4VALUE09_000"
+    },
+    {
+      "kind": "new_paraphrase",
+      "prompt": "租辆车最多能花多少",
+      "ok": true,
+      "returned": "History only. Verify before reuse.\n\n- 租车费用上限: R4VALUE09_000"
+    },
+    {
+      "kind": "new_cross",
+      "prompt": "What is the car rental budget?",
+      "ok": true,
+      "returned": "History only. Verify before reuse.\n\n- 租车费用上限: R4VALUE09_000"
+    },
+    {
+      "kind": "new_negative",
+      "prompt": "租车要什么证件",
+      "ok": true,
+      "returned": ""
+    },
+    {
+      "kind": "new_direct",
+      "prompt": "图书捐赠地址",
+      "ok": true,
+      "returned": "History only. Verify before reuse.\n\n- 图书捐赠地址: R4VALUE10_000"
+    },
+    {
+      "kind": "new_paraphrase",
+      "prompt": "捐书应该寄到哪",
+      "ok": true,
+      "returned": "History only. Verify before reuse.\n\n- 图书捐赠地址: R4VALUE10_000"
+    },
+    {
+      "kind": "new_cross",
+      "prompt": "Where do I send donated books?",
+      "ok": true,
+      "returned": "History only. Verify before reuse.\n\n- 图书捐赠地址: R4VALUE10_000"
+    },
+    {
+      "kind": "new_negative",
+      "prompt": "图书捐赠截止时间",
+      "ok": true,
+      "returned": ""
+    },
+    {
+      "kind": "new_direct",
+      "prompt": "monthly billing date",
+      "ok": true,
+      "returned": "History only. Verify before reuse.\n\n- monthly billing date: R4VALUE11_000"
+    },
+    {
+      "kind": "new_paraphrase",
+      "prompt": "when is our monthly payment due?",
+      "ok": true,
+      "returned": "History only. Verify before reuse.\n\n- monthly billing date: R4VALUE11_000"
+    },
+    {
+      "kind": "new_cross",
+      "prompt": "每月哪天扣款",
+      "ok": true,
+      "returned": "History only. Verify before reuse.\n\n- monthly billing date: R4VALUE11_000"
+    },
+    {
+      "kind": "new_negative",
+      "prompt": "how much is my monthly bill",
+      "ok": true,
+      "returned": ""
+    }
+  ]
+}

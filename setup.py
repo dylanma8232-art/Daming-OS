@@ -6,8 +6,10 @@ setup(
     description="Local-first persistent memory (Hot/Warm/Cold + KG), self-correcting Active Memory MCP server & self-evolving SKILL.md runtime for Muse, OpenClaw & AI Agents",
     author="dylanma8232-art",
     packages=find_packages(),
+    package_data={"daming_os": ["resources/daming-memory/SKILL.md", "resources/daming-recall/SKILL.md"]},
     install_requires=[],
     extras_require={
+        "semantic": ["numpy>=1.23", "onnxruntime>=1.19", "tokenizers>=0.20"],
         "vector": ["lancedb>=0.6.0"],
         "llm": ["litellm>=1.0.0"],
         "webhook": ["requests>=2.0.0"],

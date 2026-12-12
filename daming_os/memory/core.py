@@ -263,6 +263,10 @@ class MemorySystem:
         matched: List[Dict[str, Any]] = []
         for hit in raw_hits:
             meta = hit.get("metadata", {})
+            # Keyed updates become visible atomically through the durable index.
+            # Pending vector retries must never resurrect an older revision.
+            if meta.get("preference_key"):
+                continue
             if scope and not visible_to_scope(meta, scope):
                 continue
             if self.policy.is_expired(meta):
@@ -293,7 +297,7 @@ class MemorySystem:
         for item in results:
             item_id = item.get("id", "")
             meta = meta_dict.get(item_id)
-            if scope and scope.tenant_id and not meta:
+            if scope and (scope.tenant_id or scope.agent_id or scope.session_id) and not meta:
                 continue
             if meta:
                 if not visible_to_scope(meta.get("metadata", {}), scope):

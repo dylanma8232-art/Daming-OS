@@ -31,6 +31,24 @@ def _get_fts_connection(db_path: str) -> sqlite3.Connection:
 
 logger = logging.getLogger("daming_os.memory.db")
 
+def topic_matches(topic: str, query: str) -> bool:
+    """Allow a Chinese possessive particle while keeping ASCII word boundaries."""
+    topic = topic.casefold()
+    if not topic:
+        return False
+    pattern = re.escape(topic)
+    if topic[0].isascii() and topic[0].isalnum():
+        pattern = r"(?<![a-z0-9])" + pattern
+    if topic[-1].isascii() and topic[-1].isalnum():
+        pattern += r"(?![a-z0-9])"
+    text = query.casefold()
+    if re.search(pattern, text):
+        return True
+    if "的" in text:
+        return bool(re.search(pattern, re.sub(r"(?<=[\u3400-\u9fff])的(?=[\u3400-\u9fff])", "", text)))
+    return False
+
+
 class HardenedSQLiteManager:
     """
     Manager for interacting with the main memory metadata SQLite database.
@@ -94,6 +112,65 @@ class HardenedSQLiteManager:
         except Exception as e:
             logger.warning(f"Failed to get adjacency list: {e}")
         return adj_list
+
+    def identifier_hits(self, identifier, scope, policy, limit, max_chars):
+        """A lexical identifier must not lose its rank to a vector hash collision."""
+        with closing(self._get_connection()) as conn:
+            if not conn.execute("SELECT 1 FROM sqlite_master WHERE name='memory_fts'").fetchone():
+                return []
+            rows = conn.execute("""
+                SELECT i.item_id, i.content, i.metadata_json FROM memory_fts f
+                JOIN items i ON i.item_id=f.item_id
+                WHERE memory_fts MATCH ? ORDER BY i.rowid DESC
+            """, ('content : "' + identifier.replace('"', '""') + '"',))
+            result = []
+            for row in rows:
+                meta = json.loads(row["metadata_json"])
+                if (meta.get("agent_id") != scope.agent_id or meta.get("tenant_id") != scope.tenant_id
+                        or scope.session_id and meta.get("session_id") != scope.session_id
+                        or meta.get("superseded_by") or policy.is_expired(meta)):
+                    continue
+                if topic_matches(identifier, row["content"]):
+                    result.append({"id": row["item_id"], "content": row["content"][:max_chars],
+                                   "source": "identifier"})
+                if len(result) >= limit:
+                    break
+            return result
+
+    def current_preferences(self, query, scope, policy, limit, max_chars, *, topics_only=False, exact=False, only_id=None):
+        """Fetch current topics before ranking so historical versions cannot crowd them out."""
+        with closing(self._get_connection()) as conn:
+            if not conn.execute("SELECT 1 FROM sqlite_master WHERE name='current_preferences'").fetchone():
+                return []
+            content = "NULL" if topics_only else "i.content"
+            rows = conn.execute(f"""
+                SELECT p.topic, i.item_id, {content} AS content, i.metadata_json FROM current_preferences p
+                JOIN items i ON p.item_id=i.item_id
+                WHERE p.tenant=? AND p.agent=? AND (? IS NULL OR p.item_id=?)
+                ORDER BY CASE WHEN ? THEN length(p.topic) ELSE 0 END DESC, i.rowid DESC
+            """, (scope.tenant_id or "", scope.agent_id or "", only_id, only_id, query is not None))
+            matches = []
+            for row in rows:
+                meta = json.loads(row["metadata_json"])
+                if exact and row["topic"] != query:
+                    continue
+                if not exact and query is not None and not any(topic_matches(t, query) for t in
+                                                 [row["topic"], *meta.get("aliases", [])]):
+                    continue
+                if scope.session_id and meta.get("session_id") != scope.session_id:
+                    continue
+                if meta.get("superseded_by") or policy.is_expired(meta):
+                    continue
+                if topics_only:
+                    topic = row["topic"]
+                    if len(topic) <= 40 and policy.redact(topic) == topic and topic.isprintable():
+                        matches.append(topic)
+                else:
+                    matches.append({"id": row["item_id"], "content": row["content"][:max_chars],
+                                    "source": "current_preference"})
+                if len(matches) >= limit:
+                    break
+            return matches
 
     def get_top_items(self, limit: int = 20) -> List[Dict[str, Any]]:
         """Fallback method to get top items if vector search fails"""
@@ -208,6 +285,13 @@ class HardenedSQLiteManager:
                 cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='items'")
                 if not cursor.fetchone():
                     return False
+                if cursor.execute("SELECT 1 FROM sqlite_master WHERE name='current_preferences'").fetchone():
+                    row = cursor.execute("SELECT metadata_json FROM items WHERE item_id=?", (item_id,)).fetchone()
+                    if row:
+                        queue_id = json.loads(row[0] or "{}").get("preference_queue_id")
+                        if queue_id:
+                            cursor.execute("DELETE FROM incoming_memories WHERE id=?", (queue_id,))
+                    cursor.execute("DELETE FROM current_preferences WHERE item_id=?", (item_id,))
                 cursor.execute("DELETE FROM items WHERE item_id = ?", (item_id,))
                 deleted = cursor.rowcount > 0
                 cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='memory_fts'")

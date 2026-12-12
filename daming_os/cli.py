@@ -633,6 +633,11 @@ def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Daming OS host-neutral plugin CLI")
     subparsers = parser.add_subparsers(dest="command", required=True)
 
+    personal = subparsers.add_parser("muse", help="Personal Muse skill and JSON stdin actions")
+    personal.add_argument("action", choices=("install-skill", "install-code-skill", "install-model", "recall", "remember", "learn", "result", "forget"))
+    personal.add_argument("--dir", default="~/.daming/muse-personal")
+    personal.add_argument("--skills-dir", help="Override the personal or project skill directory")
+
     init_parser = subparsers.add_parser("init", help="Initialize Daming-owned plugin state")
     init_parser.add_argument("--dir", default=".", help="Daming OS workspace directory")
     init_parser.add_argument("--integration", choices=INTEGRATIONS, default="generic")
@@ -670,8 +675,11 @@ def _build_parser() -> argparse.ArgumentParser:
     mcp_parser.add_argument("--dir", default="./.daming", help="Daming OS workspace directory")
     mcp_parser.add_argument("--agent-id", default="mcp-agent", help="Default agent namespace for MCP writes")
 
-    hook_parser = subparsers.add_parser("hook", help="Handle declarative lifecycle hooks (SessionStart, PostToolUse, Stop)")
-    hook_parser.add_argument("event", choices=("SessionStart", "PostToolUse", "Stop"))
+    hook_parser = subparsers.add_parser("hook", help="Handle declarative lifecycle hooks (SessionStart, UserPromptSubmit, PostToolUse, PostToolUseFailure, Stop)")
+    hook_parser.add_argument("event", choices=("SessionStart", "UserPromptSubmit", "PostToolUse", "PostToolUseFailure", "Stop"))
+    for command in (hook_parser, mcp_parser):
+        command.add_argument("--project-root", help="Only activate under this Muse Code project")
+    hook_parser.add_argument("--agent-id", help="Fallback namespace shared with MCP")
     hook_parser.add_argument("--dir", default="./.daming", help="Daming OS workspace directory")
 
     mcp_cfg_parser = subparsers.add_parser("mcp-config", help="Print ready-to-paste MCP + Hook config for Muse/OpenClaw/Claude Code/Codex")
@@ -687,6 +695,19 @@ def _build_parser() -> argparse.ArgumentParser:
 
 
 def _execute_command(args: argparse.Namespace) -> Dict[str, Any]:
+    if args.command == "muse":
+        if args.action == "install-model":
+            from .muse_semantic import install_model
+            return install_model()
+        from .muse_personal import install_skill, run_action
+        if args.action == "install-code-skill":
+            return install_skill(args.skills_dir or ".agents/skills", code=True)
+        workspace = Path(args.dir).expanduser().resolve()
+        if not _config_path(workspace).exists():
+            init_workspace(str(workspace), "muse")
+        if args.action == "install-skill":
+            return {**install_skill(args.skills_dir or "~/workspace/skills"), "workspace": str(workspace)}
+        return run_action(args.action, str(workspace), json.load(sys.stdin))
     if args.command == "init":
         return init_workspace(args.dir, args.integration)
     elif args.command == "install":
@@ -707,7 +728,14 @@ def _execute_command(args: argparse.Namespace) -> Dict[str, Any]:
         )
     elif args.command == "hook":
         from .muse_hooks import read_stdin_json, run_hook_event
-        return run_hook_event(args.dir, args.event, read_stdin_json())
+        payload = read_stdin_json()
+        if args.project_root:
+            cwd = Path(payload.get("cwd") or Path.cwd()).resolve()
+            if not cwd.is_relative_to(Path(args.project_root).resolve()):
+                return {"continue": True, "skipped": "outside project"}
+        if args.agent_id and not payload.get("agent_id"):
+            payload["agent_id"] = args.agent_id
+        return run_hook_event(args.dir, args.event, payload)
     elif args.command == "mcp-config":
         from .muse_hooks import generate_mcp_config
         return generate_mcp_config(args.target, args.dir)
@@ -732,6 +760,8 @@ def main() -> None:
     args = parser.parse_args()
 
     if args.command == "mcp":
+        if args.project_root and not Path.cwd().resolve().is_relative_to(Path(args.project_root).resolve()):
+            parser.exit(1, "Daming MCP inactive outside its configured project.\n")
         from . import __version__
         from .mcp_server import DamingMCPServer
         DamingMCPServer(args.dir, default_agent_id=args.agent_id, version=__version__).serve_stdio()
@@ -739,7 +769,10 @@ def main() -> None:
 
     try:
         result = _execute_command(args)
-    except (KeyError, OSError, RuntimeError, ValueError) as exc:
+    except (KeyError, OSError, RuntimeError, ValueError, sqlite3.Error) as exc:
+        if args.command == "hook":
+            print(json.dumps({"continue": True, "systemMessage": "Daming hook unavailable: " + type(exc).__name__}))
+            return
         print(json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False, indent=2))
         raise SystemExit(2)
 

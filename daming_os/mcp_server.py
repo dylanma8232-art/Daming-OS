@@ -7,6 +7,7 @@ Codex, Cursor) without requiring Python in-process hooks or third-party packages
 from __future__ import annotations
 
 import json
+import os
 import sys
 from typing import Any, Dict, List, Optional, TextIO
 
@@ -14,6 +15,7 @@ from .adapter import AgentContext
 from .memory.core import QueryOptions
 from .memory.governance import MemoryScope
 from .runtime import DamingRuntime
+from .muse_learning import aliases_for, record_result, register_book
 
 MCP_PROTOCOL_VERSION = "2024-11-05"
 
@@ -23,12 +25,18 @@ TOOLS: List[Dict[str, Any]] = [
         "description": (
             "Search Daming OS long-term and hot memory across sessions using hybrid "
             "sparse/vector/knowledge-graph retrieval. Use before complex tasks or "
-            "after context compaction to recover prior decisions, preferences, and fixes."
+            "after context compaction to recover prior decisions, preferences, and fixes. "
+            "In Muse, before recurring work or an implicit reference to prior decisions, query first. "
+            "If candidates are returned, retry once with one clearly relevant exact key. "
+            "If still unclear, set topics_only=true "
+            "to see up to eight recent preference names and retry with one relevant name."
         ),
         "inputSchema": {
             "type": "object",
             "properties": {
                 "query": {"type": "string", "description": "Natural-language search query"},
+                "topics_only": {"type": "boolean", "default": False,
+                                "description": "Muse only. List recent preference keys within scope, ignoring query."},
                 "top_k": {"type": "integer", "default": 5, "minimum": 1, "maximum": 20},
                 "max_chars": {"type": "integer", "default": 2400, "minimum": 200, "maximum": 12000},
                 "agent_id": {"type": "string", "description": "Optional agent namespace"},
@@ -51,6 +59,8 @@ TOOLS: List[Dict[str, Any]] = [
             "type": "object",
             "properties": {
                 "content": {"type": "string", "description": "Memory text to persist"},
+                "aliases": {"type": "array", "items": {"type": "string"}, "description": "Alternate phrases for this preference key"},
+                "key": {"type": "string", "description": "Stable topic for explicit corrections. Reuse to replace only that preference."},
                 "category": {
                     "type": "string",
                     "default": "memory",
@@ -149,17 +159,28 @@ TOOLS: List[Dict[str, Any]] = [
         "inputSchema": {
             "type": "object",
             "properties": {
+                "aliases": {"type": "array", "items": {"type": "string"}},
                 "task_name": {"type": "string", "description": "Short name of the completed task"},
                 "steps": {
                     "type": "array",
+                    "minItems": 2,
                     "items": {"type": "string"},
                     "description": "Ordered list of verified steps that succeeded",
                 },
-                "outcome": {"type": "string", "default": "verified"},
+                "outcome": {"type": "string", "description": "Observed result of a successful check"},
+                "verified": {"type": "boolean", "description": "Set true only after the check passed"},
                 "key_decisions": {"type": "array", "items": {"type": "string"}},
             },
-            "required": ["task_name", "steps"],
+            "required": ["task_name", "steps", "outcome", "verified"],
         },
+    },
+    {
+        "name": "playbook_result",
+        "description": "Report a verified reuse outcome once per task. Two consecutive failures pause suggestions.",
+        "inputSchema": {"type": "object", "properties": {
+            "name": {"type": "string"}, "version": {"type": "string"},
+            "run_id": {"type": "string"}, "passed": {"type": "boolean"}},
+            "required": ["name", "version", "run_id", "passed"]},
     },
     {
         "name": "check_update",
@@ -187,13 +208,14 @@ class DamingMCPServer:
     def close(self) -> None:
         self.runtime.close()
 
-    def _call_tool(self, name: str, arguments: Dict[str, Any]) -> Dict[str, Any]:
+    def call_tool(self, name: str, arguments: Dict[str, Any]) -> Dict[str, Any]:
         args = arguments or {}
         if name == "memory_recall":
             query = str(args.get("query", "")).strip()
             if not query:
                 raise ValueError("query is required")
-            agent_id = args.get("agent_id")
+            muse = self.default_agent_id in {"muse", "muse-personal"} or bool(os.getenv("MUSE_SESSION_ID"))
+            agent_id = args.get("agent_id") or (self.default_agent_id if muse else None)
             tenant_id = args.get("tenant_id")
             session_id = args.get("session_id")
             scope = (
@@ -206,15 +228,33 @@ class DamingMCPServer:
                 max_chars=max(200, min(12000, int(args.get("max_chars", 2400)))),
                 scope=scope,
             )
-            memories = self.runtime.adapter.memory.query(query, options=options)
-            return {"count": len(memories), "memories": memories}
+            from .muse_semantic import OPT_OUT
+            if muse and OPT_OUT.search(query):
+                if args.get("topics_only"):
+                    return {"topics": []}
+                return {"count": 0, "memories": [], "playbooks": [], "candidates": []}
+            if args.get("topics_only"):
+                if not muse or args["topics_only"] is not True:
+                    raise ValueError("topics_only requires Muse and boolean true")
+                memory = self.runtime.adapter.memory
+                return {"topics": memory.sqlite_manager.current_preferences(
+                    None, scope, memory.policy, 8, 0, topics_only=True)}
+            if not muse:
+                memories = self.runtime.adapter.memory.query(query, options=options)
+                return {"count": len(memories), "memories": memories}
+            from .muse_hooks import recall_for_muse, matching_playbooks
+            hints = []
+            memories = recall_for_muse(self.runtime.adapter.memory, query, options, explicit=True, hints=hints)
+            books = matching_playbooks(self.runtime, query) if not tenant_id else []
+            return {"count": len(memories), "memories": memories,
+                    "playbooks": books, "candidates": [] if memories or books else hints}
 
         if name == "memory_store":
             content = str(args.get("content", "")).strip()
             if not content:
                 raise ValueError("content is required")
             agent_id = str(args.get("agent_id") or self.default_agent_id)
-            session_id = str(args.get("session_id") or "mcp-session")
+            session_id = str(args.get("session_id") or os.getenv("MUSE_SESSION_ID") or "mcp-session")
             tenant_id = args.get("tenant_id")
             scope = MemoryScope(tenant_id=tenant_id, agent_id=agent_id, session_id=session_id)
             metadata = {
@@ -222,6 +262,15 @@ class DamingMCPServer:
                 "importance": float(args.get("importance", 0.6)),
                 "source": "mcp",
             }
+            if "key" in args:
+                key = args["key"]
+                if not isinstance(key, str) or not key.strip() or len(key) > 100:
+                    raise ValueError("key must be a short nonempty preference topic")
+                if not args.get("promote_now", True):
+                    raise ValueError("keyed preferences require immediate indexing")
+                metadata.update(category="preference", preference_key=key.strip().casefold(),
+                                aliases=aliases_for(args, self.runtime.adapter.memory.policy))
+                content = f"{key.strip()}: {content}"
             stored = self.runtime.adapter.memory.store(content, metadata=metadata, session_key=session_id, scope=scope)
             promoted = 0
             if bool(args.get("promote_now", True)):
@@ -241,8 +290,9 @@ class DamingMCPServer:
             if not content:
                 raise ValueError("content is required")
             agent_id = str(args.get("agent_id") or self.default_agent_id)
-            session_id = str(args.get("session_id") or "mcp-session")
+            session_id = str(args.get("session_id") or os.getenv("MUSE_SESSION_ID") or "mcp-session")
             tenant_id = args.get("tenant_id")
+            content = self.runtime.adapter.memory.policy.redact(content)
             context = AgentContext(
                 agent_id=agent_id,
                 session_id=session_id,
@@ -292,14 +342,27 @@ class DamingMCPServer:
             removed = self.runtime.adapter.memory.forget(item_id)
             return {"forgotten": removed, "item_id": item_id}
 
+        if name == "playbook_result":
+            return record_result(self.runtime, args)
         if name == "distill_playbook":
+            aliases = aliases_for(args, self.runtime.adapter.memory.policy)
             task_name = str(args.get("task_name", "")).strip()
             steps = args.get("steps") if isinstance(args.get("steps"), list) else []
             key_decisions = args.get("key_decisions") if isinstance(args.get("key_decisions"), list) else None
-            outcome = str(args.get("outcome", "verified"))
+            if args.get("verified") is not True:
+                raise ValueError("A successful verification is required before saving a playbook")
+            outcome = args.get("outcome")
+            if not isinstance(outcome, str) or not outcome.strip() or len(steps) < 2 or not all(
+                    isinstance(step, str) and step.strip() for step in steps):
+                raise ValueError("Provide at least two verified steps and an observed outcome")
+            clean = self.runtime.adapter.memory.policy.redact
+            task_name, outcome = clean(task_name), clean(outcome)
+            steps = [clean(step) for step in steps]
+            key_decisions = [clean(str(d)) for d in key_decisions or []]
             path = self.runtime.playbooks.distill(task_name, steps, outcome=outcome, key_decisions=key_decisions)
             self.runtime.skills.discover()
-            return {"distilled": True, "skill": path.parent.name, "path": str(path)}
+            version = register_book(self.runtime, path, aliases)
+            return {"distilled": True, "skill": path.parent.name, "path": str(path), "version": version}
 
         if name == "check_update":
             from .updater import check_for_update
@@ -333,7 +396,7 @@ class DamingMCPServer:
                 tool_name = str(params.get("name", ""))
                 tool_args = params.get("arguments") if isinstance(params.get("arguments"), dict) else {}
                 try:
-                    payload = self._call_tool(tool_name, tool_args)
+                    payload = self.call_tool(tool_name, tool_args)
                     result = {
                         "content": [{"type": "text", "text": json.dumps(payload, ensure_ascii=False, indent=2)}],
                         "isError": False,

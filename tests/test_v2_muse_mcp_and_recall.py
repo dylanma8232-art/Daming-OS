@@ -191,6 +191,11 @@ class TestV2SkillAndMCPAndMuseHooks(unittest.TestCase):
             self.assertTrue(stop_res["ok"])
             self.assertTrue(stop_res["captured"])
 
+            recall = run_hook_event(tmp, "UserPromptSubmit", {
+                "agent_id": "muse-project", "session_id": "s-2", "prompt": "上线检查项",
+            })
+            self.assertIn("单元测试", recall["hookSpecificOutput"]["additionalContext"])
+            self.assertEqual(run_hook_event(tmp, "UserPromptSubmit", {"prompt": "/help"})["recalled"], 0)
             start_res = run_hook_event(tmp, "SessionStart", {
                 "agent_id": "muse-project",
                 "session_id": "s-2",
@@ -228,7 +233,7 @@ class TestV2SkillAndMCPAndMuseHooks(unittest.TestCase):
 
             cfg = generate_mcp_config("muse", tmp)
             self.assertEqual(cfg["target"], "muse")
-            self.assertIn("daming-os", cfg["snippet"]["mcpServers"])
+            self.assertIn("daming-os", cfg["snippet"]["mcp_servers"])
             self.assertIn("SessionStart", cfg["snippet"]["hooks"])
 
         # Validate repository-level Muse plugin manifest & hooks template
@@ -236,7 +241,9 @@ class TestV2SkillAndMCPAndMuseHooks(unittest.TestCase):
         plugin_manifest = json.loads((repo_root / ".muse-plugin" / "plugin.json").read_text(encoding="utf-8"))
         hooks_template = json.loads((repo_root / ".muse" / "hooks.json").read_text(encoding="utf-8"))
         self.assertEqual(plugin_manifest["name"], "daming-os")
-        self.assertIn("daming-os", plugin_manifest["mcpServers"])
+        caps = plugin_manifest["capabilities"]
+        self.assertEqual(caps["mcpServers"][0]["id"], "daming-os")
+        self.assertEqual({h["event"] for h in caps["hooks"]}, set(hooks_template["hooks"]))
         self.assertIn("SessionStart", hooks_template["hooks"])
 
     def test_memory_supersede_replaces_outdated_preference(self):

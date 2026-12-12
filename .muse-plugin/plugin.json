@@ -1,18 +1,99 @@
 {
-  "schema_version": 1,
   "name": "daming-os",
   "version": "2.1.0",
   "description": "Local-first persistent memory (Hot/Warm/Cold + Knowledge Graph), self-correcting Active Memory MCP server, and self-evolving SKILL.md runtime for Muse and OpenClaw.",
-  "author": "dylanma8232-art",
-  "repository": "https://github.com/dylanma8232-art/Daming-OS",
-  "mcpServers": {
-    "daming-os": {
-      "command": "daming-os",
-      "args": ["mcp", "--dir", "./.daming"]
-    }
+  "schemaVersion": 1,
+  "displayName": "Daming OS",
+  "compat": {
+    "source": "native",
+    "manifestDir": ".muse-plugin"
   },
-  "hooks": ".muse/hooks.json",
-  "skills": [
-    ".daming/skills/auto-generated"
-  ]
+  "capabilities": {
+    "hooks": [
+      {
+        "id": "session-start",
+        "event": "SessionStart",
+        "command": [
+          "daming-os",
+          "hook",
+          "SessionStart",
+          "--dir",
+          "./.daming",
+          "--agent-id",
+          "muse"
+        ],
+        "timeoutMs": 30000
+      },
+      {
+        "id": "tool-result",
+        "event": "PostToolUse",
+        "command": [
+          "daming-os",
+          "hook",
+          "PostToolUse",
+          "--dir",
+          "./.daming",
+          "--agent-id",
+          "muse"
+        ],
+        "timeoutMs": 30000
+      },
+      {
+        "id": "session-stop",
+        "event": "Stop",
+        "command": [
+          "daming-os",
+          "hook",
+          "Stop",
+          "--dir",
+          "./.daming",
+          "--agent-id",
+          "muse"
+        ],
+        "timeoutMs": 30000
+      },
+      {
+        "id": "prompt-recall",
+        "event": "UserPromptSubmit",
+        "command": [
+          "daming-os",
+          "hook",
+          "UserPromptSubmit",
+          "--dir",
+          "./.daming",
+          "--agent-id",
+          "muse"
+        ],
+        "timeoutMs": 5000
+      },
+      {
+        "id": "tool-failure",
+        "event": "PostToolUseFailure",
+        "command": [
+          "daming-os",
+          "hook",
+          "PostToolUseFailure",
+          "--dir",
+          "./.daming",
+          "--agent-id",
+          "muse"
+        ],
+        "timeoutMs": 30000
+      }
+    ],
+    "mcpServers": [
+      {
+        "id": "daming-os",
+        "transport": "stdio",
+        "command": [
+          "daming-os",
+          "mcp",
+          "--dir",
+          "./.daming",
+          "--agent-id",
+          "muse"
+        ]
+      }
+    ]
+  }
 }

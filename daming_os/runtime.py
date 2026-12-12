@@ -338,7 +338,8 @@ class DamingRuntime:
         import sqlite3
         db = self.workspace / "memory" / "memory_meta.db"
         evidence = {"items": 0, "fts": False, "edges": 0,
-                    "vectors": (self.workspace / "memory" / "lancedb" / "fallback-vectors.json").exists()}
+                    "vectors": any((self.workspace / "memory" / "lancedb" / f).exists()
+                                   for f in ("vectors.sqlite", "fallback-vectors.json", "learnings.lance"))}
         if db.exists():
             with closing(sqlite3.connect(db)) as connection:
                 tables = {row[0] for row in connection.execute("SELECT name FROM sqlite_master WHERE type IN ('table','view')")}

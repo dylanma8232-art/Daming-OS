@@ -10,7 +10,7 @@
   <a href="https://github.com/dylanma8232-art/Daming-OS/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/dylanma8232-art/Daming-OS?display_name=tag&style=flat-square"></a>
   <a href="setup.py"><img alt="Python 3.9+" src="https://img.shields.io/badge/Python-3.9%2B-3776ab?style=flat-square"></a>
   <a href="setup.py"><img alt="Zero Core Dependencies" src="https://img.shields.io/badge/Core_Deps-Zero-2e7d32?style=flat-square"></a>
-  <a href="#30-second-setup-let-your-ai-install-it"><img alt="MCP Native" src="https://img.shields.io/badge/MCP-Native-18181B?style=flat-square"></a>
+  <a href="#muse-setup"><img alt="MCP Native" src="https://img.shields.io/badge/MCP-Native-18181B?style=flat-square"></a>
   <a href="LICENSE"><img alt="License: CC BY-NC-SA 4.0" src="https://img.shields.io/badge/License-CC_BY--NC--SA_4.0-b45309?style=flat-square"></a>
 </p>
 
@@ -23,7 +23,7 @@
   <img alt="Python Bots" src="https://img.shields.io/badge/Python_Bots-3776AB?style=flat-square&logo=python&logoColor=white">
 </p>
 
-[What You Get](#what-you-get) · [30-Second Setup](#30-second-setup-let-your-ai-install-it) · [Architecture](#dual-loop-architecture) · [CLI Reference](#cli-reference) · [Changelog](CHANGELOG.md)
+[What You Get](#what-you-get) · [Muse setup](#muse-setup) · [Architecture](#dual-loop-architecture) · [CLI Reference](#cli-reference) · [Changelog](CHANGELOG.md)
 
 </div>
 
@@ -31,34 +31,17 @@
 
 ## What You Get
 
-Personal AI bots like **Muse** and **OpenClaw** tend to forget decisions across sessions and repeat the same mistakes. **`Daming-OS`** is a battle-tested, zero-core-dependency local memory and self-evolution runtime that gives your agent four immediate superpowers:
+Use explicit preference keys for corrections and save reusable steps after checking the result. Daming uses independent storage in the runtime environment.
 
-- **Never repeat the same mistake**: Tool errors and failures are persisted immediately as high-priority guardrails and re-injected at the start of future sessions.
-- **Continuous self-evolution**: Recurring issues distill into rules, successful multi-step tasks turn into reusable `SKILL.md` playbooks, and stale or low-performing skills are automatically pruned.
-- **Cross-session memory with automatic superseding**: Recall decisions from months ago even after context compaction; when your preferences change, newer memories automatically supersede conflicting older ones.
-- **100% local, zero core deps & one-command self-update**: Everything stays on your machine (SQLite + Markdown) with secret redaction, OTP-gated evolution rollback, and `daming-os update`.
+## Muse setup
 
----
+Install this checkout with `python3 -m pip install .` or use the matching wheel.
 
-## 30-Second Setup: Let Your AI Install It
-
-### Easiest Way: Send One Sentence to Your AI Bot
-
-Paste this prompt into **Muse / OpenClaw / Claude** and let the agent install and verify everything for you:
-
-```text
-Read https://github.com/dylanma8232-art/Daming-OS and install/configure Daming-OS for this environment (initialize local .daming memory state, configure MCP and lifecycle hooks), then run daming-os doctor to verify and report the result.
-```
-
-### Manual Setup (Zero Host Code Changes)
-
-```bash
-pip install "daming-os @ git+https://github.com/dylanma8232-art/Daming-OS.git"
-daming-os init --dir ./.daming --integration muse
-daming-os mcp-config --target muse --dir ./.daming
-```
-
-Paste the generated `mcpServers` and `hooks` block into your host settings (or use the bundled [`.muse-plugin/plugin.json`](.muse-plugin/plugin.json) and [`.muse/hooks.json`](.muse/hooks.json)). Also supports `--target openclaw | claude-code | codex`.
+- Personal Muse runs in its own cloud VM. Run `daming-os muse install-skill` there and check that the host discovers the skill. It runs on demand.
+- Muse Code uses `daming-os init --dir ./.daming --integration muse` and `daming-os mcp-config --target muse --dir ./.daming`. Merge the snippet into settings, keeping one server map and a single hook source. Check /mcp in a new session.
+- MCP distill_playbook now requires verified=true, two or more steps and an observed outcome. The caller supplies this evidence.
+- For local multilingual retrieval, install `python3 -m pip install '.[semantic]'`, then run `daming-os muse install-model`. Run `daming-os muse install-code-skill` in a Muse Code project to install recall instructions.
+- See [integration](MUSE.md) and [semantic recall and skill selection results](MUSE_R4.md). Real Muse model behavior is unverified.
 
 ---
 
@@ -66,7 +49,7 @@ Paste the generated `mcpServers` and `hooks` block into your host settings (or u
 
 | Capability | Engineering Guarantees |
 |---|---|
-| **Active Memory MCP & Hooks** | Zero-dep stdio MCP server (10 tools) + `SessionStart` / `PostToolUse` / `Stop` declarative hooks |
+| **Active Memory MCP & Hooks** | Zero-dep stdio MCP server (11 tools) + `SessionStart` / `PostToolUse` / `Stop` declarative hooks |
 | **Tiered Memory + Supersede** | Immediate hot-queue recall, SQLite FTS5 + CJK bigram + optional vector search, automatic preference superseding & Glacier archiving |
 | **Code & Knowledge Graph** | Unified `wiki_edges` graph indexing both Markdown wikilinks and Python AST import dependencies |
 | **Self-Evolution & Skill Pruning** | Instant mistake guardrails, multi-step success playbooks (`SKILL.md`), weekly stale-skill archiving |

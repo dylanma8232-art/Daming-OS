@@ -1,3 +1,5 @@
+from contextlib import closing
+import sqlite3
 import logging
 import json
 import math
@@ -27,58 +29,72 @@ def vector_search(query: str, query_vector: List[float], db_path: str, top_k: in
         pass
     except Exception as e:
         logger.warning(f"LanceDB search failed: {e}")
-    fallback = Path(db_path) / "fallback-vectors.json"
-    if fallback.exists():
-        try:
-            records = json.loads(fallback.read_text(encoding="utf-8"))
-            def similarity(record: Dict[str, Any]) -> float:
-                vector = record.get("vector", [])
-                dot = sum(a * b for a, b in zip(query_vector, vector))
-                norm = math.sqrt(sum(a*a for a in query_vector)) * math.sqrt(sum(b*b for b in vector))
-                return dot / norm if norm else 0.0
-            ranked = sorted(records, key=similarity, reverse=True)[:top_k]
-            return [{"id": record["item_id"], "score": similarity(record), "source": "local-vector"} for record in ranked]
-        except (OSError, ValueError, json.JSONDecodeError) as exc:
-            logger.warning("Local vector fallback failed: %s", exc)
-    return []
+    if top_k <= 0 or not query_vector:
+        return []
+    try:
+        with closing(_local_index(db_path)) as db:
+            coords = _coordinates(query_vector)
+            if not coords:
+                return []
+            db.execute("CREATE TEMP TABLE query_weights (axis INTEGER PRIMARY KEY, weight REAL)")
+            db.executemany("INSERT INTO query_weights VALUES (?, ?)", coords)
+            rows = db.execute("""
+                SELECT p.item, SUM(p.weight * q.weight) AS score
+                FROM query_weights q CROSS JOIN postings p ON p.axis=q.axis
+                GROUP BY p.item HAVING score>0 ORDER BY score DESC, p.item LIMIT ?
+            """, (top_k,))
+            return [{"id": uid, "score": score, "source": "local-vector"} for uid, score in rows]
+    except (OSError, sqlite3.Error, ValueError, TypeError) as exc:
+        logger.warning("Local vector lookup unavailable: %s", exc)
+        return []
+
+
+def _coordinates(vector):
+    """Unit-length nonzero coordinates. Hash embeddings are usually very sparse."""
+    values = [(axis, float(weight)) for axis, weight in enumerate(vector) if weight]
+    norm = math.sqrt(sum(w * w for _, w in values))
+    return [(axis, w / norm) for axis, w in values] if norm else []
+
+
+def _replace(db, uid, vector):
+    db.execute("DELETE FROM postings WHERE item=?", (uid,))
+    db.executemany("INSERT INTO postings VALUES (?, ?, ?)",
+                   ((axis, uid, w) for axis, w in _coordinates(vector)))
+
+
+def _local_index(db_path):
+    directory = Path(db_path)
+    directory.mkdir(parents=True, exist_ok=True)
+    db = sqlite3.connect(directory / "vectors.sqlite", timeout=10)
+    try:
+        if not db.execute("PRAGMA user_version").fetchone()[0]:
+            db.execute("BEGIN IMMEDIATE")
+            if not db.execute("PRAGMA user_version").fetchone()[0]:
+                db.execute("""CREATE TABLE postings(axis INTEGER, item TEXT, weight REAL,
+                            PRIMARY KEY(axis,item)) WITHOUT ROWID""")
+                db.execute("CREATE INDEX by_item ON postings(item)")
+                legacy = directory / "fallback-vectors.json"
+                if legacy.exists():
+                    for record in json.loads(legacy.read_text(encoding="utf-8")):
+                        if isinstance(record, dict) and record.get("item_id") and record.get("vector"):
+                            _replace(db, record["item_id"], record["vector"])
+                db.execute("PRAGMA user_version=1")
+            db.commit()
+        return db
+    except Exception:
+        db.close()
+        raise
 
 
 def _upsert_local_fallback(item_id: str, content: str, vector: List[float], db_path: str,
                           metadata: Optional[Dict[str, Any]]) -> bool:
-    """在 LanceDB 不可用或写入失败时，原子写入本地 fallback-vectors.json。"""
-    import os
-    import tempfile
+    """Keep text in the primary database and update only the affected postings."""
     try:
-        directory = Path(db_path)
-        directory.mkdir(parents=True, exist_ok=True)
-        path = directory / "fallback-vectors.json"
-        rows = json.loads(path.read_text(encoding="utf-8")) if path.exists() else []
-        rows = [row for row in rows if row.get("item_id") != item_id]
-        rows.append({"item_id": item_id, "text": content, "vector": vector, **(metadata or {})})
-        with tempfile.NamedTemporaryFile(
-            mode="w",
-            encoding="utf-8",
-            dir=str(directory),
-            prefix=".fallback-vectors.",
-            suffix=".tmp",
-            delete=False,
-        ) as tmp:
-            tmp_path = tmp.name
-            try:
-                json.dump(rows, tmp, ensure_ascii=False)
-                tmp.flush()
-                os.fsync(tmp.fileno())
-            except Exception:
-                tmp.close()
-                try:
-                    os.unlink(tmp_path)
-                except OSError:
-                    pass
-                raise
-        os.replace(tmp_path, path)
+        with closing(_local_index(db_path)) as db, db:
+            _replace(db, item_id, vector)
         return True
-    except (OSError, ValueError, TypeError) as fallback_exc:
-        logger.warning("Local vector fallback upsert failed: %s", fallback_exc)
+    except (OSError, sqlite3.Error, ValueError, TypeError) as exc:
+        logger.warning("Local vector update unavailable: %s", exc)
         return False
 
 
