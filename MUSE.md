@@ -75,7 +75,7 @@ warm 先加载并校验模型，随后短进程共用同一用户、同一环境
 
 ## 语义与主动调用
 
-在宿主实际运行的环境安装。源码目录可运行 `python3 -m pip install '.[semantic]'` 后执行 `daming-os muse install-model`。使用 R5 解压包时可在其目录改为以下命令。
+在宿主实际运行的环境安装。源码目录可运行 `python3 -m pip install '.[semantic]'` 后执行 `daming-os muse install-model`。若自行构建了 wheel，可在其目录改为以下命令。
 
 ```sh
 python3 -m pip install './daming_os-2.3.0-py3-none-any.whl[semantic]'
@@ -90,7 +90,7 @@ daming-os muse install-model
 
 ## 升级与使用
 
-在运行 Muse 的环境内备份工作目录。解压 R5 后在包目录运行以下命令。个人版需要重新安装技能，Muse Code 需要重启旧 MCP 进程才能读到新工具。
+在运行 Muse 的环境内备份工作目录。使用 GitHub 源码包时解压并运行 `python3 -m pip install --upgrade .`。如果使用自己构建的 wheel，在其目录运行以下命令。个人版需要重新安装技能，Muse Code 需要重启旧 MCP 进程才能读到新工具。
 
 ```sh
 python3 -m pip install --no-index --no-deps --upgrade ./daming_os-2.3.0-py3-none-any.whl

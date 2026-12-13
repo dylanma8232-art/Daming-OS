@@ -56,3 +56,15 @@ def test_no_feedback_for_truncation_or_opt_out(act):
     hit = act("recall", query=PLAN["task_name"])
     assert hit["playbooks"][0]["truncated"] and "feedback" not in hit
     assert not act("recall", query="不参考历史，青湖排班")["total_hits"]
+
+
+def test_spacing_with_project_codes_and_ambiguity(act):
+    act("finish", **dict(PLAN, task_name="清川Q3物料清点", aliases=["清川Q3清点物料"]))
+    for query in ["清川Q3 物料清点", "清川 Q3 清点物料", "请做清川Q3物料 清点"]:
+        assert act("recall", query=query)["playbook_count"] == 1
+    for query in ["清川Q30 物料清点", "清川Q 3物料清点", "清川Q4 物料清点", "清川Q3，物料清点"]:
+        assert not act("recall", query=query)["playbook_count"]
+    act("finish", **dict(PLAN, task_name="清川Q3 物料清点", aliases=[]))
+    assert not act("recall", query="清川Q3 物料清点")["playbook_count"]
+    act("finish", **dict(PLAN, task_name="art review", aliases=[]))
+    assert not act("recall", query="start review")["playbook_count"]

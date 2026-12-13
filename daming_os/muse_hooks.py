@@ -119,6 +119,12 @@ def _without_outdated_turns(memory, hits, scope):
     return result
 
 
+def _join_cjk_spacing(text):
+    """Accept spaces next to Han characters, preserving ASCII word and ID boundaries."""
+    return re.sub(r"(?<=[\u3400-\u9fff])[ \t]+(?=[\u3400-\u9fffa-zA-Z0-9])"
+                  r"|(?<=[a-zA-Z0-9])[ \t]+(?=[\u3400-\u9fff])", "", text)
+
+
 def matching_playbooks(runtime: DamingRuntime, query: str) -> list:
     """Match the task name, never generic Markdown headings or arbitrary step text."""
     if OPT_OUT.search(query):
@@ -133,6 +139,7 @@ def matching_playbooks(runtime: DamingRuntime, query: str) -> list:
                  and states.get(n, (None, [], 0))[2] < 2]
         related, _ = rank_topics(query, names[:32])
     normalized = re.sub(r"[\W_]+", " ", query.casefold())
+    compact = _join_cjk_spacing(query)
     for name in available:
         if not name.startswith("playbook-"):
             continue
@@ -143,6 +150,9 @@ def matching_playbooks(runtime: DamingRuntime, query: str) -> list:
         if failures >= 2:
             continue
         exact = topic_matches(topic, normalized) or any(topic_matches(a, query) for a in aliases)
+        if not exact:
+            exact = any(topic_matches(_join_cjk_spacing(label), compact)
+                        for label in (topic, *aliases))
         if not exact and topic != related and not concept_match(semantic, topic):
             # For compound names like 周报核对, require both distinct halves.
             if not re.fullmatch(r"[\u3400-\u9fff]{4}", topic) or topic[:2] == topic[2:]:
