@@ -30,9 +30,14 @@
 
 ## Overview
 
-- **Remember mistakes immediately and avoid repeating them**
-- **Keep improving with every task**
-- **Remember across conversations and replace outdated preferences with new ones**
+- **Remember mistakes and avoid repeating them**<br>
+  The last time your assistant merged two order sheets, it counted some orders twice. Next time, it can check for duplicate order IDs before adding up sales.
+
+- **Keep improving with every task**<br>
+  You work out a meeting recap format together. Once you confirm it works, your assistant can reuse the steps to list decisions, assign each action to an owner, and flag missing deadlines.
+
+- **Remember across conversations and replace outdated preferences with new ones**<br>
+  You used to ask for weekly reports as tables. Tell your assistant, “From now on, give me three bullet points.” Start a new chat next week and ask for the usual report. It can use the new format.
 
 ## Setup
 
