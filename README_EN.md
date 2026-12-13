@@ -2,7 +2,7 @@
 
 # Daming-OS
 
-**Give AI assistants long-term memory across chats and the ability to learn from mistakes and reuse proven solutions.**
+**Help Muse, OpenClaw, or any AI assistant remember mistakes, get smarter with use, and never forget when you start a new chat.**
 
 <p>
   <a href="README.md"><img alt="Language: 简体中文" src="https://img.shields.io/badge/语言-简体中文-c8521b?style=flat-square"></a>
@@ -30,17 +30,9 @@
 
 ## Overview
 
-Daming-OS helps AI assistants remember decisions across conversations and improve how they handle recurring tasks. It works with OpenClaw, Muse, Claude Code, Codex, and custom Python agents.
-
-### Long-term memory
-
-Your assistant can look up preferences, project decisions, and the reasons behind them in a new chat. If you switch your weekly report from a table to three bullet points, the new format becomes the default. Ask for a table just this week and your usual format stays in place.
-
-### Learning from experience
-
-When a task fails, the assistant can record what went wrong and check for the same problem next time. Once a fix works, it can save the verified steps as a playbook. If that playbook fails twice in a row, Daming-OS stops recommending it.
-
-For example, if a monthly report missed orders because two files used different time zones, the assistant can reuse the verified fix next month by aligning time zones before counting orders.
+- **Remember mistakes immediately and avoid repeating them**
+- **Keep improving with every task**
+- **Remember across conversations and replace outdated preferences with new ones**
 
 ## Setup
 
