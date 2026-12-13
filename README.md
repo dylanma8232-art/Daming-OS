@@ -1,15 +1,15 @@
 <div align="center">
 
-# 大明 AI 记忆成长系统 (`Daming-OS`)
+# 大明 OS · AI 长期记忆与自我成长系统
 
-**让 Muse、OpenClaw 等 AI 助手在新对话里记得你的习惯和项目约定。**
+**换个对话，AI 也能记住你的要求。再做同类任务，它能避开踩过的坑，沿用验证过的方法。**
 
 <p>
   <a href="README.md"><img alt="语言: 简体中文" src="https://img.shields.io/badge/语言-简体中文-c8521b?style=flat-square"></a>
   <a href="README_EN.md"><img alt="文档: English" src="https://img.shields.io/badge/文档-English-2b2927?style=flat-square"></a>
   <a href="setup.py"><img alt="Python 3.9+" src="https://img.shields.io/badge/Python-3.9%2B-3776ab?style=flat-square"></a>
   <a href="setup.py"><img alt="零第三方核心依赖" src="https://img.shields.io/badge/核心依赖-零第三方库-2e7d32?style=flat-square"></a>
-  <a href="#muse-接入"><img alt="MCP Native" src="https://img.shields.io/badge/MCP-原生支持-18181B?style=flat-square"></a>
+  <a href="#接入方式"><img alt="MCP Native" src="https://img.shields.io/badge/MCP-原生支持-18181B?style=flat-square"></a>
   <a href="LICENSE"><img alt="许可证: CC BY-NC-SA 4.0" src="https://img.shields.io/badge/License-CC_BY--NC--SA_4.0-b45309?style=flat-square"></a>
 </p>
 
@@ -22,7 +22,7 @@
   <img alt="Custom Python Bots" src="https://img.shields.io/badge/自研_Python_Bot-3776AB?style=flat-square&logo=python&logoColor=white">
 </p>
 
-[项目介绍](#项目介绍) · [Muse 接入](#muse-接入) · [底层双闭环架构](#底层双闭环架构) · [CLI 命令速查](#cli-命令速查) · [更新日志](CHANGELOG.md) · [正式发布](https://github.com/dylanma8232-art/Daming-OS/releases)
+[项目介绍](#项目介绍) · [接入方式](#接入方式) · [底层双闭环架构](#底层双闭环架构) · [CLI 命令速查](#cli-命令速查) · [更新日志](CHANGELOG.md) · [正式发布](https://github.com/dylanma8232-art/Daming-OS/releases)
 
 </div>
 
@@ -30,15 +30,21 @@
 
 ## 项目介绍
 
-大明 OS 是一套给 AI 助手用的长期记忆系统。它把你确认过的偏好、项目决策和解决问题的经验保存下来，让助手在下次遇到相关任务时可以主动查阅。
+大明 OS 为 OpenClaw、Muse、Claude Code、Codex 和自建 AI 助手提供两项能力。
 
-- **少交代几遍。** 周报平时按三点摘要写，这周临时换成表格。下周再写，助手仍能沿用原来的格式。
-- **接着上次的决定往下做。** 项目搁置一段时间后，助手可以查到当时选了哪套方案、为什么这样选。
-- **少走重复的弯路。** 再次遇到同样的部署错误，助手可以先查看上次哪些办法没用、最后哪一步解决了问题。
+### 长期记忆
 
-## Muse 接入
+换了对话，助手仍能查到你的偏好、项目定下的方案，以及当时为什么这么选。比如，你说“以后周报只写三点”，助手就能按新要求写。你说“这周临时用表格”，下周仍按三点写。
 
-先在目标环境里安装本版本。在源码目录执行 `python3 -m pip install .`，或安装对应的 wheel。
+### 自我成长
+
+任务失败时，助手可以记下出错原因，下次遇到同类任务时提前检查。解决问题后，它可以把验证过的步骤整理成操作手册。如果同一套步骤连续两次失效，大明 OS 就会暂停推荐。
+
+比如，月底对账时，两份订单表的时区不同，导致少算了几笔订单。助手验证解决办法后，下次对账就能先统一时区，再核对订单数量。
+
+## 接入方式
+
+在运行助手的环境里安装大明 OS。在源码目录执行 `python3 -m pip install .`，或安装对应的 wheel。
 
 | 宿主 | 安装后执行 | 生效条件 |
 |---|---|---|

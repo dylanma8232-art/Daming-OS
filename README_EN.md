@@ -1,15 +1,15 @@
 <div align="center">
 
-# Daming-OS (`Daming-OS`)
+# Daming-OS
 
-**Long-term memory for Muse, OpenClaw, and other AI assistants**
+**Give AI assistants long-term memory across chats and the ability to learn from mistakes and reuse proven solutions.**
 
 <p>
   <a href="README.md"><img alt="Language: 简体中文" src="https://img.shields.io/badge/语言-简体中文-c8521b?style=flat-square"></a>
   <a href="README_EN.md"><img alt="Docs: English" src="https://img.shields.io/badge/Language-English-2b2927?style=flat-square"></a>
   <a href="setup.py"><img alt="Python 3.9+" src="https://img.shields.io/badge/Python-3.9%2B-3776ab?style=flat-square"></a>
   <a href="setup.py"><img alt="Zero Core Dependencies" src="https://img.shields.io/badge/Core_Deps-Zero-2e7d32?style=flat-square"></a>
-  <a href="#muse-setup"><img alt="MCP Native" src="https://img.shields.io/badge/MCP-Native-18181B?style=flat-square"></a>
+  <a href="#setup"><img alt="MCP Native" src="https://img.shields.io/badge/MCP-Native-18181B?style=flat-square"></a>
   <a href="LICENSE"><img alt="License: CC BY-NC-SA 4.0" src="https://img.shields.io/badge/License-CC_BY--NC--SA_4.0-b45309?style=flat-square"></a>
 </p>
 
@@ -22,7 +22,7 @@
   <img alt="Python Bots" src="https://img.shields.io/badge/Python_Bots-3776AB?style=flat-square&logo=python&logoColor=white">
 </p>
 
-[Overview](#overview) · [Muse setup](#muse-setup) · [Architecture](#dual-loop-architecture) · [CLI Reference](#cli-reference) · [Changelog](CHANGELOG.md) · [Releases](https://github.com/dylanma8232-art/Daming-OS/releases)
+[Overview](#overview) · [Setup](#setup) · [Architecture](#dual-loop-architecture) · [CLI Reference](#cli-reference) · [Changelog](CHANGELOG.md) · [Releases](https://github.com/dylanma8232-art/Daming-OS/releases)
 
 </div>
 
@@ -30,16 +30,23 @@
 
 ## Overview
 
-Daming-OS gives AI assistants a way to carry preferences, project decisions, and proven solutions from one conversation to the next.
+Daming-OS helps AI assistants remember decisions across conversations and improve how they handle recurring tasks. It works with OpenClaw, Muse, Claude Code, Codex, and custom Python agents.
 
-- **Explain your preferences once.** Your assistant can reuse your usual weekly report format, even if you asked for a different layout last week just that once.
-- **Pick up where you left off.** When work resumes, your assistant can look up which proposal the team chose and why.
-- **Reuse a fix that worked.** If a deployment fails again, your assistant can check the steps that resolved it last time and flag approaches that failed.
+### Long-term memory
 
-## Muse setup
+Your assistant can look up preferences, project decisions, and the reasons behind them in a new chat. If you switch your weekly report from a table to three bullet points, the new format becomes the default. Ask for a table just this week and your usual format stays in place.
+
+### Learning from experience
+
+When a task fails, the assistant can record what went wrong and check for the same problem next time. Once a fix works, it can save the verified steps as a playbook. If that playbook fails twice in a row, Daming-OS stops recommending it.
+
+For example, if a monthly report missed orders because two files used different time zones, the assistant can reuse the verified fix next month by aligning time zones before counting orders.
+
+## Setup
 
 Install this checkout with `python3 -m pip install .` or use the matching wheel.
 
+- For OpenClaw, run `daming-os mcp-config --target openclaw` and load the generated configuration in your host. For Claude Code or Codex, use `claude-code` or `codex` as the target.
 - Personal Muse runs in its own cloud VM. Run `daming-os muse install-skill` there and check that the host discovers the skill. It runs on demand.
 - Muse Code uses `daming-os init --dir ./.daming --integration muse` and `daming-os mcp-config --target muse --dir ./.daming`. Merge the snippet into settings, keeping one server map and a single hook source. Check /mcp in a new session.
 - MCP distill_playbook requires verified=true, two or more steps and an observed outcome. The caller supplies this evidence.
