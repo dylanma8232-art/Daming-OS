@@ -39,6 +39,8 @@
 - **Remember across conversations and replace outdated preferences with new ones**<br>
   You used to ask for weekly reports as tables. Tell your assistant, “From now on, give me three bullet points.” Start a new chat next week and ask for the usual report. It can use the new format.
 
+When a recurring task has clear checks, Personal Muse can save the steps after verifying the result. It can report success or failure after reuse. Two consecutive failures pause recommendations for that version. [See the live test](MUSE_R6.md).
+
 ## Setup
 
 Install this checkout with `python3 -m pip install .` or use the matching wheel.
