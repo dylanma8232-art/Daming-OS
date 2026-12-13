@@ -1,6 +1,6 @@
 # 大明 OS 与 Meta Muse
 
-[R4 语义召回与主动调用实测](MUSE_R4.md) · [R3 六项取舍与 180 天回放](MUSE_R3.md)
+[R5 预热与静默查询验收](MUSE_R5.md) · [R4 语义召回与主动调用实测](MUSE_R4.md) · [R3 六项取舍与 180 天回放](MUSE_R3.md)
 
 ## 选择接入方式
 
@@ -50,6 +50,10 @@ daming-os mcp-config --target muse --dir ./.daming
 ## R5 查询速度与回复方式
 
 在实际运行 Muse 的 Python 环境更新安装包并重新安装个人技能。日常查询在首次回复前完成。用户要求成稿时只输出成稿。必要的澄清和写入失败仍应告知用户。技能只能引导回复，平台的“正在输入”、动态记录和审批窗口仍会显示。
+
+个人版可能在读取技能之前就发出进度消息。如果工作区支持启动时加载 `AGENTS.md`，请把下面这一行放在原有大明约定的开头，核对可执行文件路径，并新开对话测试。仅适用于本来就需要查偏好的普通只读任务。明确要求忽略历史、一次性覆盖和无关问题仍应跳过。安装技能不会自动编辑宿主文件。
+
+> For routine read-only personal preference or project lookups, silently read daming-memory and run ~/.local/bin/daming-os muse recall before the first user-facing message. Never announce the lookup, skill, tool or search, even as a progress update. Respond directly with the requested result. This does not suppress required consent, relevant errors, uncertainty or explicit audit requests.
 
 语义增强版可在 macOS 和 Linux 上选择开启本机模型复用。先按下文安装模型，再运行以下命令。可用 `~/.local/bin/daming-os` 替代不在 PATH 的命令。
 

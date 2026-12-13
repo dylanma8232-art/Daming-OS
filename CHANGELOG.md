@@ -4,11 +4,15 @@
 
 ### Added
 
+- Muse 增加可选的本机语义预热、复用、状态检查与停用命令，提供[独立进程基准和真机验收](MUSE_R5.md)。
+
 - Muse 个人助手增加记忆技能、偏好纠正、候选主题复查、经验验收与遗忘。Muse Code 增加项目技能、提问前召回和同会话短指代。
 - 新增可选的本地多语言语义模型，按当前偏好主题和属性筛选候选。默认安装保持零第三方核心依赖。
 - 增加 [365 天回放和主动调用模拟](MUSE_R4.md)、[接入步骤](MUSE.md) 及可复跑的对照场景。
 
 ### Fixed & Changed
+
+- 优先使用已有的个人 custom-skills 目录，更新原版技能并保留本地修改。补充首次回复前的静默查询约定和“不参考历史”的跳过规则。
 
 - 偏好按作用域和版本更新，过滤临时请求与重复通知。手册按版本记录反馈，连续两次失败后暂停推荐。
 - 本地向量回退改用 SQLite 增量更新，保留旧 JSON，编号检索优先查全文索引。
@@ -354,3 +358,20 @@ All notable changes to this project will be documented in this file.
 - tests/test_muse_r3.py
 - tests/test_muse_r4.py
 - tests/test_v2_muse_mcp_and_recall.py
+
+## 2026-12-13 02:26 迭代
+
+- **PR**：134 feat(muse): R5 语义模型预热复用与静默查询
+- **链接**：https://github.com/dylanma8232-art/Daming-OS/pull/134
+- **改动文件**：
+- CHANGELOG.md
+- MUSE.md
+- MUSE_R5.md
+- benchmarks/muse_startup.py
+- daming_os/cli.py
+- daming_os/muse_personal.py
+- daming_os/muse_semantic.py
+- daming_os/muse_worker.py
+- daming_os/resources/daming-memory/SKILL.md
+- daming_os/resources/daming-recall/SKILL.md
+- tests/test_muse_r5.py
