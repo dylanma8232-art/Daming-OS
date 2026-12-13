@@ -39,7 +39,9 @@
 - **Remember across conversations and replace outdated preferences with new ones**<br>
   You used to ask for weekly reports as tables. Tell your assistant, “From now on, give me three bullet points.” Start a new chat next week and ask for the usual report. It can use the new format.
 
-When a recurring task has clear checks, Personal Muse can save the steps after verifying the result. It can report success or failure after reuse. Two consecutive failures pause recommendations for that version. [See the live test](MUSE_R6.md).
+When a recurring task has clear checks, Personal Muse can save the steps after verifying the result. It can report success or failure after reuse. Two consecutive failures pause recommendations for that version. [See the reuse trial](MUSE_R6.md).
+
+When a check reveals a flaw in a playbook, the assistant can quarantine it and propose revised steps. Daming-OS compares the reported replay and control outputs against prior expectations before recommending the revision. The assistant runs the checks. [Repair workflow and limits](MUSE_R7.md).
 
 ## Setup
 

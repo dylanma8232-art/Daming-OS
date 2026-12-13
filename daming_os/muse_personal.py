@@ -15,6 +15,7 @@ def install_skill(skills_dir: str, *, code=False) -> dict:
     if target.exists():
         existing = target.read_bytes()
         stock = ({"b83fa5f7f61bad1753dd139608a0b68353630291c01850a4025a11ed2b413041"} if code else {
+                "268877ba52a5159c35a3a410ee20fbd6b6917ebd840c5c12bfe18cfdaf836083",
                 "52dd6754624d8f21beca48b5b9223be1c9f3cec4640b6b3daee06baeb86394ac",
                 "1ff84674bc223154379f4e84153edf35840bf7db08c3a4295be3cee259f42dbe",
                 "78cd755a1b3ca9c9f328b3ca50aa2a92d2becbc596b56fd7464c4bdd43fa073e",
@@ -56,11 +57,22 @@ def run_action(action: str, workspace: str, data: dict) -> dict:
                 books = reply["playbooks"]
                 reply["playbook_count"] = len(books)
                 reply["total_hits"] = len(books) + reply["count"]
+                if not books:
+                    from .growth.learning import playbook_name
+                    from .muse_repair import pending_repair
+                    from .muse_semantic import OPT_OUT
+                    if not OPT_OUT.search(data["query"]):
+                        pending = pending_repair(server.runtime, playbook_name(data["query"]))
+                        if pending:
+                            reply["pending_repair"] = pending
                 if books and not books[0]["truncated"]:
                     book = books[0]
                     reply["feedback"] = {"name": book["name"], "version": book["version"],
                                          "run_id": uuid.uuid4().hex}
             return reply
+        if action in ("repair", "verify"):
+            from .muse_repair import repair
+            return repair(server.runtime, action, data)
         if action == "finish":
             # No inference of success from recall, the text of a preference, or a missing error.
             if data.get("verified") is not True or type(data.get("passed")) is not bool:
@@ -70,6 +82,13 @@ def run_action(action: str, workspace: str, data: dict) -> dict:
                 ref = data["feedback"]
                 if not isinstance(ref, dict) or any(k in data for k in ("task_name", "steps")):
                     raise ValueError("Use the original feedback reference for a reused procedure")
+                if "failure" in data:
+                    from .muse_repair import incident
+                    from .muse_learning import record_result
+                    if data["passed"] or not isinstance(data["failure"], dict):
+                        raise ValueError("failure requires a failed, verified execution")
+                    reason = incident(data["failure"], server.runtime.adapter.memory.policy)
+                    return record_result(server.runtime, dict(ref, passed=False), reason=reason)
                 return server.call_tool("playbook_result", {
                     **{k: ref.get(k) for k in ("name", "version", "run_id")}, "passed": data["passed"]})
             if not data["passed"]:

@@ -28,6 +28,11 @@ def _db(runtime):
     db.execute("""CREATE TABLE IF NOT EXISTS results(
         name TEXT, version TEXT, run TEXT, passed INTEGER,
         PRIMARY KEY(name,version,run))""")
+    db.execute("""CREATE TABLE IF NOT EXISTS repairs(
+        id TEXT PRIMARY KEY, name TEXT, version TEXT, reason TEXT, draft TEXT, token TEXT,
+        promoted TEXT, previous TEXT, UNIQUE(name,version))""")
+    db.execute("""CREATE TABLE IF NOT EXISTS checks(
+        repair TEXT, token TEXT, passed INTEGER, digest TEXT, PRIMARY KEY(repair,token))""")
     return db
 
 
@@ -43,11 +48,13 @@ def book_states(runtime):
     if not (runtime.workspace / "memory" / "playbooks.sqlite").exists():
         return {}
     with closing(_db(runtime)) as db:
-        return {name: (version, json.loads(aliases), failures)
-                for name, version, aliases, failures in db.execute("SELECT * FROM books")}
+        rows = db.execute("""SELECT b.name,b.version,b.aliases,b.failures,r.id FROM books b
+            LEFT JOIN repairs r ON r.name=b.name AND r.version=b.version AND r.promoted IS NULL""")
+        return {name: (version, json.loads(aliases), max(2, failures) if pending else failures)
+                for name, version, aliases, failures, pending in rows}
 
 
-def record_result(runtime, data):
+def record_result(runtime, data, *, reason=None):
     name, version, run, passed = (data.get(k) for k in ("name", "version", "run_id", "passed"))
     if not all(isinstance(s, str) and s.strip() and len(s) <= 120 for s in (name, version, run)) or type(passed) is not bool:
         raise ValueError("Provide name, version, unique run_id and boolean passed")
@@ -62,15 +69,25 @@ def record_result(runtime, data):
         if not row:
             raise ValueError("Stale playbook revision")
         run_hash = hashlib.sha256(run.encode()).hexdigest()
+        repair_id = hashlib.sha256(json.dumps([name, version, run_hash]).encode()).hexdigest()
+        pending = db.execute("SELECT id FROM repairs WHERE name=? AND version=? AND promoted IS NULL",
+                             (name, version)).fetchone()
+        if pending:
+            return {"recorded": False, "paused": True, "repair_id": pending[0], "next": "repair"}
         written = db.execute("INSERT OR IGNORE INTO results VALUES (?,?,?,?)",
                              (name, version, run_hash, passed)).rowcount
         failures = row[0]
         if written:
             failures = 0 if passed else failures + 1
             db.execute("UPDATE books SET failures=? WHERE name=?", (failures, name))
+        if reason and written and not passed:
+            db.execute("INSERT INTO repairs(id,name,version,reason) VALUES(?,?,?,?)",
+                       (repair_id, name, version, reason))
     if written:
         runtime.skill_usage.record(name, "success" if passed else "failed",
                                    result="passed" if passed else "failed", version=version)
+    if reason and written and not passed:
+        return {"recorded": True, "paused": True, "repair_id": repair_id, "next": "repair"}
     return {"recorded": bool(written), "consecutive_failures": failures, "paused": failures >= 2}
 
 

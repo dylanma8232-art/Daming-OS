@@ -106,6 +106,12 @@ class SkillDistiller:
         return output
 
 
+def playbook_name(task_name):
+    import re
+    slug = re.sub(r"[^a-zA-Z0-9一-鿿]+", "-", task_name.strip().lower()).strip("-")[:32]
+    return "playbook-" + (slug or uuid.uuid4().hex[:8])
+
+
 class SuccessPlaybookDistiller:
     """Distill a verified multi-step success trajectory into a reusable YAML SKILL.md playbook."""
     def __init__(self, output_dir: str):
@@ -114,12 +120,10 @@ class SuccessPlaybookDistiller:
     def distill(self, task_name: str, steps: List[str], *,
                 outcome: str = "verified", key_decisions: Optional[List[str]] = None,
                 create_only: bool = False) -> Path:
-        import re
         cleaned_steps = [str(s).strip() for s in steps if str(s).strip()]
         if not task_name.strip() or not cleaned_steps:
             raise ValueError("task_name and at least one step are required")
-        slug = re.sub(r"[^a-zA-Z0-9\u4e00-\u9fff]+", "-", task_name.strip().lower()).strip("-")[:32] or uuid.uuid4().hex[:8]
-        skill_name = f"playbook-{slug}"
+        skill_name = playbook_name(task_name)
         output = self.output_dir / skill_name / "SKILL.md"
         output.parent.mkdir(parents=True, exist_ok=True)
         description = f"Verified step-by-step playbook for {task_name.strip()}"[:180]

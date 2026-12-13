@@ -321,6 +321,11 @@ class DamingMCPServer:
             skill_name = str(args.get("name", "")).strip()
             if not skill_name:
                 raise ValueError("name is required")
+            if skill_name.startswith("playbook-"):
+                from .muse_learning import book_states
+                state = book_states(self.runtime).get(skill_name)
+                if state and state[2] >= 2:
+                    return {"found": False, "name": skill_name, "paused": True}
             skill = self.runtime.skills.load(skill_name)
             if skill is None:
                 return {"found": False, "name": skill_name}
@@ -359,6 +364,10 @@ class DamingMCPServer:
             task_name, outcome = clean(task_name), clean(outcome)
             steps = [clean(step) for step in steps]
             key_decisions = [clean(str(d)) for d in key_decisions or []]
+            from .growth.learning import playbook_name
+            from .muse_repair import pending_repair
+            if pending_repair(self.runtime, playbook_name(task_name)):
+                raise ValueError("Quarantined workflow requires repair and verify")
             path = self.runtime.playbooks.distill(
                 task_name, steps, outcome=outcome, key_decisions=key_decisions,
                 create_only=args.get("create_only") is True)
