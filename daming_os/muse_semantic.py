@@ -86,20 +86,26 @@ def scores(query, topics):
     if not (root / "model.onnx").is_file() or not topics:
         return []
     try:
-        encode = _encoder(root)
-        vector = encode([query[:512]])[0]
-        result = []
-        for i in range(0, len(topics), 16):
-            result.extend((encode(topics[i:i+16]) @ vector).tolist())
-        return result
+        from .muse_worker import shared_scores
+        shared = shared_scores(root, query, topics)
+        return shared if shared is not None else local_scores(root, query, topics)
     except Exception as exc:  # Optional dependency/model errors must not disable lexical recall.
         logging.getLogger(__name__).warning("Muse semantic fallback (%s)", type(exc).__name__)
         return []
 
 
+def local_scores(root, query, topics):
+    encode = _encoder(root)
+    vector = encode([query[:512]])[0]
+    result = []
+    for i in range(0, len(topics), 16):
+        result.extend((encode(topics[i:i+16]) @ vector).tolist())
+    return result
+
+
 REUSE = re.compile(r"照旧|按惯例|照常|以往|上回|上次|老规矩|以前|之前|照例|平时|惯用|常用|默认|按原来|通常|"
                    r"\b(as usual|last time|as before|preferred|normally|previous|usual|normally use|default)\b", re.I)
-OPT_OUT = re.compile(r"(?:别|不要|不用|不必|无需|忽略|跳过)(?:再|去)?(?:查|用|参考|读取|回忆|套用)?(?:以前|上次|历史|旧的?|记忆|偏好|惯例)|"
+OPT_OUT = re.compile(r"(?:别|不要|不用|不必|无需|忽略|跳过|不(?=参考|用历史|查历史))(?:再|去)?(?:查|用|参考|读取|回忆|套用)?(?:以前|上次|历史|旧的?|记忆|偏好|惯例)|"
                      r"从零开始|仅本次|只限这次|\b(?:from scratch|ignore (?:my |the )?(?:history|memory|previous|preferences)|"
                      r"(?:do not|don't) (?:recall|use|look up) (?:my |the )?(?:old|previous|memory|history|preferences))\b", re.I)
 

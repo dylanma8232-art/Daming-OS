@@ -14,9 +14,11 @@ def install_skill(skills_dir: str, *, code=False) -> dict:
     body = source.read_bytes()
     if target.exists():
         existing = target.read_bytes()
-        if not code and not target.is_symlink() and hashlib.sha256(existing).hexdigest() in (
+        stock = ({"b83fa5f7f61bad1753dd139608a0b68353630291c01850a4025a11ed2b413041"} if code else {
+                "1ff84674bc223154379f4e84153edf35840bf7db08c3a4295be3cee259f42dbe",
                 "78cd755a1b3ca9c9f328b3ca50aa2a92d2becbc596b56fd7464c4bdd43fa073e",
-                "33b3c815d27d5a2c65f9434c276ba883e2b9330416352ba5e4250cf8b9020c99"):
+                "33b3c815d27d5a2c65f9434c276ba883e2b9330416352ba5e4250cf8b9020c99"})
+        if not target.is_symlink() and hashlib.sha256(existing).hexdigest() in stock:
             target.write_bytes(body)
             return {"created": False, "updated": True, "path": str(target)}
         if existing != body:

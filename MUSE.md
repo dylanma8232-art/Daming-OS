@@ -23,7 +23,7 @@ daming-os muse install-skill
 daming-os doctor --dir "$HOME/.daming/muse-personal"
 ```
 
-默认安装到 `~/workspace/skills/daming-memory/SKILL.md`。如果宿主指定了其他路径，给 install-skill 加 `--skills-dir /实际技能目录`。相同内容可重复安装，只自动替换校验值与 R2 或 R3 原版一致的个人技能，有本地改动则停止。数据保存在执行命令的机器上，个人版对应 Muse 云端虚拟机。召回内容会进入宿主模型上下文。
+优先使用已有的 `~/workspace/custom-skills`，否则使用 `~/workspace/skills`。如果宿主指定了其他路径，给 install-skill 加 `--skills-dir /实际技能目录`。相同内容可重复安装，只自动替换校验值与 R2、R3 或 R4 原版一致的个人技能，有本地改动则停止。数据保存在执行命令的机器上，个人版对应 Muse 云端虚拟机。召回内容会进入宿主模型上下文。
 
 把下面一段发给已拿到安装包的 Muse 做检查。
 
@@ -47,12 +47,26 @@ daming-os mcp-config --target muse --dir ./.daming
 - 在新会话运行 /mcp 检查服务器，用 memory_store 保存带 key 的显式偏好，换会话触发 UserPromptSubmit。无主题启动优先返回最近更新的显式偏好，最多返回两条，按提问最多三条记忆和一份手册，按估算 256 token 控制，最多 2400 字符，实际 token 数随分词器变化。Stop 有结果时可能保存输入和回答，敏感项目可移除 Stop。请将 .daming/ 加入项目的 .gitignore。
 - 既有部署若使用自定义 agent_id，请保持 MCP 与 Hook 的身份一致。本版模板用 muse，旧身份没有自动迁移。压缩后若未收到携带上下文的事件，需主动调用 memory_recall。doctor 仅证明本地引擎健康。
 
-## R4 语义与主动调用
+## R5 查询速度与回复方式
 
-在宿主实际运行的环境安装。源码目录可运行 `python3 -m pip install '.[semantic]'` 后执行 `daming-os muse install-model`。使用 R4 解压包时可在其目录改为以下命令。
+在实际运行 Muse 的 Python 环境更新安装包并重新安装个人技能。日常查询在首次回复前完成。用户要求成稿时只输出成稿。必要的澄清和写入失败仍应告知用户。技能只能引导回复，平台的“正在输入”、动态记录和审批窗口仍会显示。
+
+语义增强版可在 macOS 和 Linux 上选择开启本机模型复用。先按下文安装模型，再运行以下命令。可用 `~/.local/bin/daming-os` 替代不在 PATH 的命令。
 
 ```sh
-python3 -m pip install './daming_os-2.1.0+muse.4-py3-none-any.whl[semantic]'
+daming-os muse warm
+daming-os muse model-status
+# 要退出并禁用按需重启时运行 daming-os muse cool
+```
+
+warm 先加载并校验模型，随后短进程共用同一用户、同一环境及模型路径的 Unix 套接字。仅向本机模型发送待比较的短问题及候选主题名。无网络监听、无查询日志、无答案缓存。偏好正文仍按权限和当前版本从工作区读取。空闲 20 分钟释放进程。宿主回收进程后下次语义查询会重新支付启动成本，若不支持后台运行则退回进程内加载。model-status 的 enabled 是复用开关，ready 表示当前进程就绪，requests 是该进程处理的评分次数。更新安装前如果已开启复用，可先 cool，更新完成再 warm。
+
+## 语义与主动调用
+
+在宿主实际运行的环境安装。源码目录可运行 `python3 -m pip install '.[semantic]'` 后执行 `daming-os muse install-model`。使用 R5 解压包时可在其目录改为以下命令。
+
+```sh
+python3 -m pip install './daming_os-2.1.0+muse.5-py3-none-any.whl[semantic]'
 daming-os muse install-model
 ```
 
@@ -64,10 +78,10 @@ daming-os muse install-model
 
 ## 升级与使用
 
-在运行 Muse 的环境内备份工作目录。解压 R4 后在包目录运行以下命令。个人版需要重新安装技能，Muse Code 需要重启旧 MCP 进程才能读到新工具。
+在运行 Muse 的环境内备份工作目录。解压 R5 后在包目录运行以下命令。个人版需要重新安装技能，Muse Code 需要重启旧 MCP 进程才能读到新工具。
 
 ```sh
-python3 -m pip install --no-index --no-deps --upgrade ./daming_os-2.1.0+muse.4-py3-none-any.whl
+python3 -m pip install --no-index --no-deps --upgrade ./daming_os-2.1.0+muse.5-py3-none-any.whl
 daming-os muse install-skill
 ```
 

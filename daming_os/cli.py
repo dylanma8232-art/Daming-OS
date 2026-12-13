@@ -634,7 +634,7 @@ def _build_parser() -> argparse.ArgumentParser:
     subparsers = parser.add_subparsers(dest="command", required=True)
 
     personal = subparsers.add_parser("muse", help="Personal Muse skill and JSON stdin actions")
-    personal.add_argument("action", choices=("install-skill", "install-code-skill", "install-model", "recall", "remember", "learn", "result", "forget"))
+    personal.add_argument("action", choices=("install-skill", "install-code-skill", "install-model", "warm", "cool", "model-status", "recall", "remember", "learn", "result", "forget"))
     personal.add_argument("--dir", default="~/.daming/muse-personal")
     personal.add_argument("--skills-dir", help="Override the personal or project skill directory")
 
@@ -696,6 +696,9 @@ def _build_parser() -> argparse.ArgumentParser:
 
 def _execute_command(args: argparse.Namespace) -> Dict[str, Any]:
     if args.command == "muse":
+        if args.action in ("warm", "cool", "model-status"):
+            from .muse_worker import control
+            return control(args.action)
         if args.action == "install-model":
             from .muse_semantic import install_model
             return install_model()
@@ -706,7 +709,8 @@ def _execute_command(args: argparse.Namespace) -> Dict[str, Any]:
         if not _config_path(workspace).exists():
             init_workspace(str(workspace), "muse")
         if args.action == "install-skill":
-            return {**install_skill(args.skills_dir or "~/workspace/skills"), "workspace": str(workspace)}
+            default_dir = "~/workspace/custom-skills" if Path("~/workspace/custom-skills").expanduser().is_dir() else "~/workspace/skills"
+            return {**install_skill(args.skills_dir or default_dir), "workspace": str(workspace)}
         return run_action(args.action, str(workspace), json.load(sys.stdin))
     if args.command == "init":
         return init_workspace(args.dir, args.integration)
