@@ -70,7 +70,7 @@ warm 先加载并校验模型，随后短进程共用同一用户、同一环境
 在宿主实际运行的环境安装。源码目录可运行 `python3 -m pip install '.[semantic]'` 后执行 `daming-os muse install-model`。使用 R5 解压包时可在其目录改为以下命令。
 
 ```sh
-python3 -m pip install './daming_os-2.1.0+muse.5-py3-none-any.whl[semantic]'
+python3 -m pip install './daming_os-2.2.0-py3-none-any.whl[semantic]'
 daming-os muse install-model
 ```
 
@@ -85,7 +85,7 @@ daming-os muse install-model
 在运行 Muse 的环境内备份工作目录。解压 R5 后在包目录运行以下命令。个人版需要重新安装技能，Muse Code 需要重启旧 MCP 进程才能读到新工具。
 
 ```sh
-python3 -m pip install --no-index --no-deps --upgrade ./daming_os-2.1.0+muse.5-py3-none-any.whl
+python3 -m pip install --no-index --no-deps --upgrade ./daming_os-2.2.0-py3-none-any.whl
 daming-os muse install-skill
 ```
 

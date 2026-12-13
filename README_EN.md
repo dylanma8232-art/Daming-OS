@@ -7,7 +7,6 @@
 <p>
   <a href="README.md"><img alt="Language: 简体中文" src="https://img.shields.io/badge/语言-简体中文-c8521b?style=flat-square"></a>
   <a href="README_EN.md"><img alt="Docs: English" src="https://img.shields.io/badge/Language-English-2b2927?style=flat-square"></a>
-  <a href="https://github.com/dylanma8232-art/Daming-OS/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/dylanma8232-art/Daming-OS?display_name=tag&style=flat-square"></a>
   <a href="setup.py"><img alt="Python 3.9+" src="https://img.shields.io/badge/Python-3.9%2B-3776ab?style=flat-square"></a>
   <a href="setup.py"><img alt="Zero Core Dependencies" src="https://img.shields.io/badge/Core_Deps-Zero-2e7d32?style=flat-square"></a>
   <a href="#muse-setup"><img alt="MCP Native" src="https://img.shields.io/badge/MCP-Native-18181B?style=flat-square"></a>
@@ -23,7 +22,7 @@
   <img alt="Python Bots" src="https://img.shields.io/badge/Python_Bots-3776AB?style=flat-square&logo=python&logoColor=white">
 </p>
 
-[What You Get](#what-you-get) · [Muse setup](#muse-setup) · [Architecture](#dual-loop-architecture) · [CLI Reference](#cli-reference) · [Changelog](CHANGELOG.md)
+[What You Get](#what-you-get) · [Muse setup](#muse-setup) · [Architecture](#dual-loop-architecture) · [CLI Reference](#cli-reference) · [Changelog](CHANGELOG.md) · [Releases](https://github.com/dylanma8232-art/Daming-OS/releases)
 
 </div>
 
@@ -31,7 +30,9 @@
 
 ## What You Get
 
-Use explicit preference keys for corrections and save reusable steps after checking the result. Daming uses independent storage in the runtime environment.
+- **Personal Muse** can look up a recurring format or sign-off before drafting. Corrections replace the active preference. A one-off instruction leaves the default intact. Forgetting removes the item from active Daming recall. Native Muse memory stays separate.
+- **Muse Code** can retrieve project decisions on each prompt, resolve follow-ups in the same session and record tool failures. Use separate workspaces for separate clients.
+- **Reusable procedures** store verified steps and their outcome. Two consecutive failures pause recommendations for that procedure version.
 
 ## Muse setup
 
@@ -39,9 +40,10 @@ Install this checkout with `python3 -m pip install .` or use the matching wheel.
 
 - Personal Muse runs in its own cloud VM. Run `daming-os muse install-skill` there and check that the host discovers the skill. It runs on demand.
 - Muse Code uses `daming-os init --dir ./.daming --integration muse` and `daming-os mcp-config --target muse --dir ./.daming`. Merge the snippet into settings, keeping one server map and a single hook source. Check /mcp in a new session.
-- MCP distill_playbook now requires verified=true, two or more steps and an observed outcome. The caller supplies this evidence.
+- MCP distill_playbook requires verified=true, two or more steps and an observed outcome. The caller supplies this evidence.
 - For local multilingual retrieval, install `python3 -m pip install '.[semantic]'`, then run `daming-os muse install-model`. Run `daming-os muse install-code-skill` in a Muse Code project to install recall instructions.
-- See [integration](MUSE.md) and [semantic recall and skill selection results](MUSE_R4.md). Real Muse model behavior is unverified.
+- On macOS and Linux, run `daming-os muse warm` after model installation to share the local encoder across CLI calls. Check `daming-os muse model-status` or disable reuse with `daming-os muse cool`. The worker exits after 20 idle minutes and reloads on demand.
+- For quiet lookups, follow the [startup instructions](MUSE.md) in the host workspace and test in a new conversation. A [personal Muse trial](MUSE_R5.md) showed proactive recall without progress messages. Behavior depends on the host. See also the [multilingual simulation](MUSE_R4.md).
 
 ---
 
@@ -64,7 +66,7 @@ Install this checkout with `python3 -m pip install .` or use the matching wheel.
 | `daming-os update [--check]` | Check GitHub releases/tags and self-update local installation |
 | `daming-os mcp --dir ./.daming` | Run zero-dependency stdio MCP server |
 | `daming-os mcp-config --target muse --dir ./.daming` | Generate ready-to-paste MCP + Hook config (`muse` / `openclaw` / `claude-code` / `codex`) |
-| `daming-os hook <SessionStart\|PostToolUse\|Stop> --dir ./.daming` | Execute declarative lifecycle hooks from stdin JSON |
+| `daming-os hook <SessionStart\|UserPromptSubmit\|PostToolUse\|PostToolUseFailure\|Stop> --dir ./.daming` | Execute declarative lifecycle hooks from stdin JSON |
 | `daming-os install --host-dir .` | Install isolated `.daming/` state, `daming_bootstrap.py`, and run smoke check |
 | `daming-os init --dir ./.daming --integration muse` | Initialize workspace (`muse`, `openclaw`, `claude-code`, `codex`, `langgraph`, `generic`) |
 | `daming-os status / doctor / maintain / approvals` | Inspect health, consolidate memory, and manage OTP-gated evolution proposals |

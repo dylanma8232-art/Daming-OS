@@ -7,7 +7,6 @@
 <p>
   <a href="README.md"><img alt="语言: 简体中文" src="https://img.shields.io/badge/语言-简体中文-c8521b?style=flat-square"></a>
   <a href="README_EN.md"><img alt="文档: English" src="https://img.shields.io/badge/文档-English-2b2927?style=flat-square"></a>
-  <a href="https://github.com/dylanma8232-art/Daming-OS/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/dylanma8232-art/Daming-OS?display_name=tag&style=flat-square"></a>
   <a href="setup.py"><img alt="Python 3.9+" src="https://img.shields.io/badge/Python-3.9%2B-3776ab?style=flat-square"></a>
   <a href="setup.py"><img alt="零第三方核心依赖" src="https://img.shields.io/badge/核心依赖-零第三方库-2e7d32?style=flat-square"></a>
   <a href="#muse-接入"><img alt="MCP Native" src="https://img.shields.io/badge/MCP-原生支持-18181B?style=flat-square"></a>
@@ -23,7 +22,7 @@
   <img alt="Custom Python Bots" src="https://img.shields.io/badge/自研_Python_Bot-3776AB?style=flat-square&logo=python&logoColor=white">
 </p>
 
-[装上它能得到什么](#装上它能得到什么) · [Muse 接入](#muse-接入) · [底层双闭环架构](#底层双闭环架构) · [CLI 命令速查](#cli-命令速查) · [更新日志](CHANGELOG.md)
+[装上它能得到什么](#装上它能得到什么) · [Muse 接入](#muse-接入) · [底层双闭环架构](#底层双闭环架构) · [CLI 命令速查](#cli-命令速查) · [更新日志](CHANGELOG.md) · [正式发布](https://github.com/dylanma8232-art/Daming-OS/releases)
 
 </div>
 
@@ -31,7 +30,9 @@
 
 ## 装上它能得到什么
 
-个人版 Muse 可以按需查询长期偏好、纠正旧值并复用验收过的操作步骤。Muse Code 可以按提问召回相关记忆、记录工具失败，并通过 MCP 查询项目经验。大明独立存储，不改写宿主原生记忆。
+- **个人版 Muse** 可以在写周报、邀请函前主动查找惯用格式和落款。长期纠正替换当前偏好，临时改版保留原约定。遗忘会把指定条目移出大明的活动检索范围，宿主原生记忆单独管理。
+- **Muse Code** 按提问召回项目决策，能在同一会话理解“按刚才的来”，并记录工具失败。不同客户可以使用独立工作目录。
+- **经验复用** 保存验证过的步骤和实际结果。复用后可反馈成败，同一版操作手册连续失败两次就暂停推荐。
 
 ## Muse 接入
 
@@ -45,7 +46,9 @@
 
 可选离线语义检索适合换说法、跨语言查询。在源码目录运行 `python3 -m pip install '.[semantic]'`，再运行 `daming-os muse install-model`。Muse Code 可在项目根执行 `daming-os muse install-code-skill`，让助手在重复工作前主动检查项目约定。
 
-详见 [接入与使用](MUSE.md) 和 [语义召回与主动调用实测](MUSE_R4.md)。个人版的本地存储位于 Muse 云端虚拟机。当前测试验证了 CLI、记忆读写和模拟事件，尚未验证真实账号的自动调用。
+**减少重复加载**　macOS 和 Linux 安装模型后可执行 `daming-os muse warm`，让不同命令复用本机模型。用 `daming-os muse model-status` 查看状态，`daming-os muse cool` 停用。空闲 20 分钟会释放模型，下次需要时重新加载。
+
+**让查询少打扰**　个人版的记忆保存在 Muse 云端虚拟机里。按[接入说明](MUSE.md)配置工作区启动约定后，新开对话试写一份周报，检查是否直接给出符合惯例的成稿。[个人版真机验收](MUSE_R5.md)观察到了主动查询和静默回复，实际表现取决于宿主。另见[多语言检索模拟](MUSE_R4.md)。
 
 ---
 
