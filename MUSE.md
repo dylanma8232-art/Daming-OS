@@ -90,7 +90,7 @@ daming-os muse install-model
 
 ## 升级与使用
 
-在运行 Muse 的环境内备份工作目录。使用 GitHub 源码包时解压并运行 `python3 -m pip install --upgrade .`。如果使用自己构建的 wheel，在其目录运行以下命令。个人版需要重新安装技能，Muse Code 需要重启旧 MCP 进程才能读到新工具。
+在运行 Muse 的环境内备份工作目录。使用 GitHub 源码包时解压并运行 `python3 -m pip install --upgrade .`。如果使用 Release 附件或自己构建的 wheel，在其目录运行以下命令。个人版需要重新安装技能，Muse Code 需要重启旧 MCP 进程才能读到新工具。
 
 ```sh
 python3 -m pip install --no-index --no-deps --upgrade ./daming_os-2.4.0-py3-none-any.whl
@@ -101,7 +101,7 @@ daming-os muse install-skill
 
 - 个人版 remember 与 MCP memory_store 可同时提供 key 和 aliases。learn 与 distill_playbook 同样支持 aliases。别名最多八条，使用明确等价的说法，更新时需重新提供。不要在主题或别名中写入私人信息。
 - 如果确实依赖旧偏好但不知道原名，用 recall 或 memory_recall 传入 `{"query":"开会按哪里的时间","topics_only":true}`。本次只列同一范围最近八个合格的偏好主题，忽略查询文本。由调用方判断是否有明确对应，再用实际主题查值。只有主动调用会显示目录，不自动注入。没有依据时应澄清。
-- 复用手册时取 recall 返回的 name 和 version。实际验收后，个人版用 `daming-os muse result`，MCP 用 `playbook_result`，传入 `{"name":"playbook-周报核对","version":"替换为召回版本","run_id":"替换为独立执行编号","passed":false}`。重试上报沿用同一编号，失败和通过均需具体依据。没有执行就不报。连续失败两次后暂停自动推荐，重新验证后 learn。旧版结果不会更新新版。直接按名称读取的 get_skill 不属于自动推荐。
+- 复用手册时取 recall 返回的 name 和 version。实际验收后，个人版用 `daming-os muse result`，MCP 用 `playbook_result`，传入 `{"name":"playbook-周报核对","version":"替换为召回版本","run_id":"替换为独立执行编号","passed":false}`。重试上报沿用同一编号，失败和通过均需具体依据。没有执行就不报。连续失败两次后暂停自动推荐，重新验证后 learn。旧版结果不会更新新版。暂停期间，MCP 的 `get_skill` 也会拒绝读取这本手册。若已提交逻辑错误报告，须通过 repair 和 verify 恢复。
 - 过长手册由 Code 用 get_skill 读取内容，先核对版本。个人版收到 truncated 时不要照着残缺的步骤执行。启用 Hook 但没有 MCP 时，完整手册加载和结果回传需另行接入。
 
 ## 成长、遗忘与验收
