@@ -2,7 +2,7 @@
 
 # Daming-OS (`Daming-OS`)
 
-**Give Muse, OpenClaw, or Any AI Agent Persistent Local Memory, Mistake Recall & Self-Evolving Skills**
+**Long-term memory for Muse, OpenClaw, and other AI assistants**
 
 <p>
   <a href="README.md"><img alt="Language: 简体中文" src="https://img.shields.io/badge/语言-简体中文-c8521b?style=flat-square"></a>
@@ -22,17 +22,19 @@
   <img alt="Python Bots" src="https://img.shields.io/badge/Python_Bots-3776AB?style=flat-square&logo=python&logoColor=white">
 </p>
 
-[What You Get](#what-you-get) · [Muse setup](#muse-setup) · [Architecture](#dual-loop-architecture) · [CLI Reference](#cli-reference) · [Changelog](CHANGELOG.md) · [Releases](https://github.com/dylanma8232-art/Daming-OS/releases)
+[Overview](#overview) · [Muse setup](#muse-setup) · [Architecture](#dual-loop-architecture) · [CLI Reference](#cli-reference) · [Changelog](CHANGELOG.md) · [Releases](https://github.com/dylanma8232-art/Daming-OS/releases)
 
 </div>
 
 ---
 
-## What You Get
+## Overview
 
-- **Personal Muse** can look up a recurring format or sign-off before drafting. Corrections replace the active preference. A one-off instruction leaves the default intact. Forgetting removes the item from active Daming recall. Native Muse memory stays separate.
-- **Muse Code** can retrieve project decisions on each prompt, resolve follow-ups in the same session and record tool failures. Use separate workspaces for separate clients.
-- **Reusable procedures** store verified steps and their outcome. Two consecutive failures pause recommendations for that procedure version.
+Daming-OS gives AI assistants a way to carry preferences, project decisions, and proven solutions from one conversation to the next.
+
+- **Explain your preferences once.** Your assistant can reuse your usual weekly report format, even if you asked for a different layout last week just that once.
+- **Pick up where you left off.** When work resumes, your assistant can look up which proposal the team chose and why.
+- **Reuse a fix that worked.** If a deployment fails again, your assistant can check the steps that resolved it last time and flag approaches that failed.
 
 ## Muse setup
 

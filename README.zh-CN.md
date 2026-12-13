@@ -2,7 +2,7 @@
 
 # 大明 AI 记忆成长系统 (`Daming-OS`)
 
-**为 Muse 和 OpenClaw 保留偏好、项目决策与可复用经验**
+**让 Muse、OpenClaw 等 AI 助手在新对话里记得你的习惯和项目约定。**
 
 <p>
   <a href="README.md"><img alt="语言: 简体中文" src="https://img.shields.io/badge/语言-简体中文-c8521b?style=flat-square"></a>
@@ -22,17 +22,19 @@
   <img alt="Custom Python Bots" src="https://img.shields.io/badge/自研_Python_Bot-3776AB?style=flat-square&logo=python&logoColor=white">
 </p>
 
-[装上它能得到什么](#装上它能得到什么) · [Muse 接入](#muse-接入) · [底层双闭环架构](#底层双闭环架构) · [CLI 命令速查](#cli-命令速查) · [更新日志](CHANGELOG.md) · [正式发布](https://github.com/dylanma8232-art/Daming-OS/releases)
+[项目介绍](#项目介绍) · [Muse 接入](#muse-接入) · [底层双闭环架构](#底层双闭环架构) · [CLI 命令速查](#cli-命令速查) · [更新日志](CHANGELOG.md) · [正式发布](https://github.com/dylanma8232-art/Daming-OS/releases)
 
 </div>
 
 ---
 
-## 装上它能得到什么
+## 项目介绍
 
-- **个人版 Muse** 可以在写周报、邀请函前主动查找惯用格式和落款。长期纠正替换当前偏好，临时改版保留原约定。遗忘会把指定条目移出大明的活动检索范围，宿主原生记忆单独管理。
-- **Muse Code** 按提问召回项目决策，能在同一会话理解“按刚才的来”，并记录工具失败。不同客户可以使用独立工作目录。
-- **经验复用** 保存验证过的步骤和实际结果。复用后可反馈成败，同一版操作手册连续失败两次就暂停推荐。
+大明 OS 是一套给 AI 助手用的长期记忆系统。它把你确认过的偏好、项目决策和解决问题的经验保存下来，让助手在下次遇到相关任务时可以主动查阅。
+
+- **少交代几遍。** 周报平时按三点摘要写，这周临时换成表格。下周再写，助手仍能沿用原来的格式。
+- **接着上次的决定往下做。** 项目搁置一段时间后，助手可以查到当时选了哪套方案、为什么这样选。
+- **少走重复的弯路。** 再次遇到同样的部署错误，助手可以先查看上次哪些办法没用、最后哪一步解决了问题。
 
 ## Muse 接入
 
