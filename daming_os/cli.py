@@ -634,7 +634,7 @@ def _build_parser() -> argparse.ArgumentParser:
     subparsers = parser.add_subparsers(dest="command", required=True)
 
     personal = subparsers.add_parser("muse", help="Personal Muse skill and JSON stdin actions")
-    personal.add_argument("action", choices=("install-skill", "install-code-skill", "install-model", "warm", "cool", "model-status", "recall", "remember", "learn", "result", "forget"))
+    personal.add_argument("action", choices=("install-skill", "install-code-skill", "install-model", "warm", "cool", "model-status", "recall", "remember", "learn", "finish", "result", "forget"))
     personal.add_argument("--dir", default="~/.daming/muse-personal")
     personal.add_argument("--skills-dir", help="Override the personal or project skill directory")
 

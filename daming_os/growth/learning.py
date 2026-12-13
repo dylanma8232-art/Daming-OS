@@ -112,7 +112,8 @@ class SuccessPlaybookDistiller:
         self.output_dir = Path(output_dir)
 
     def distill(self, task_name: str, steps: List[str], *,
-                outcome: str = "verified", key_decisions: Optional[List[str]] = None) -> Path:
+                outcome: str = "verified", key_decisions: Optional[List[str]] = None,
+                create_only: bool = False) -> Path:
         import re
         cleaned_steps = [str(s).strip() for s in steps if str(s).strip()]
         if not task_name.strip() or not cleaned_steps:
@@ -141,7 +142,8 @@ class SuccessPlaybookDistiller:
             f"{decisions_block}\n"
             f"## Expected Outcome\n\n{outcome.strip() or 'verified'}\n"
         )
-        output.write_text(body, encoding="utf-8")
+        with output.open("x" if create_only else "w", encoding="utf-8") as handle:
+            handle.write(body)
         return output
 
 

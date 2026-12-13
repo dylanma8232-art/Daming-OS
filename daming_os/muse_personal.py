@@ -15,6 +15,7 @@ def install_skill(skills_dir: str, *, code=False) -> dict:
     if target.exists():
         existing = target.read_bytes()
         stock = ({"b83fa5f7f61bad1753dd139608a0b68353630291c01850a4025a11ed2b413041"} if code else {
+                "52dd6754624d8f21beca48b5b9223be1c9f3cec4640b6b3daee06baeb86394ac",
                 "1ff84674bc223154379f4e84153edf35840bf7db08c3a4295be3cee259f42dbe",
                 "78cd755a1b3ca9c9f328b3ca50aa2a92d2becbc596b56fd7464c4bdd43fa073e",
                 "33b3c815d27d5a2c65f9434c276ba883e2b9330416352ba5e4250cf8b9020c99"})
@@ -48,9 +49,43 @@ def run_action(action: str, workspace: str, data: dict) -> dict:
                 "session_id": uuid.uuid4().hex,
             })
         if action == "recall":
-            return server.call_tool("memory_recall", {
+            reply = server.call_tool("memory_recall", {
                 "query": required("query"), "top_k": 3, "topics_only": data.get("topics_only", False),
             })
+            if "playbooks" in reply:
+                books = reply["playbooks"]
+                reply["playbook_count"] = len(books)
+                reply["total_hits"] = len(books) + reply["count"]
+                if books and not books[0]["truncated"]:
+                    book = books[0]
+                    reply["feedback"] = {"name": book["name"], "version": book["version"],
+                                         "run_id": uuid.uuid4().hex}
+            return reply
+        if action == "finish":
+            # No inference of success from recall, the text of a preference, or a missing error.
+            if data.get("verified") is not True or type(data.get("passed")) is not bool:
+                raise ValueError("finish requires verified=true and a boolean passed")
+            outcome = required("outcome")
+            if "feedback" in data:
+                ref = data["feedback"]
+                if not isinstance(ref, dict) or any(k in data for k in ("task_name", "steps")):
+                    raise ValueError("Use the original feedback reference for a reused procedure")
+                return server.call_tool("playbook_result", {
+                    **{k: ref.get(k) for k in ("name", "version", "run_id")}, "passed": data["passed"]})
+            if not data["passed"]:
+                return {"distilled": False, "reason": "failed_initial_check"}
+            if any(k in data for k in ("name", "version", "run_id")):
+                raise ValueError("Pass the recall reference inside feedback")
+            steps = data.get("steps")
+            if (not isinstance(steps, list) or not all(isinstance(s, str) for s in steps)
+                    or len({s.strip().casefold() for s in steps if s.strip()}) < 2):
+                raise ValueError("Provide at least two distinct steps")
+            try:
+                return server.call_tool("distill_playbook", {
+                    "task_name": required("task_name"), "aliases": data.get("aliases", []),
+                    "verified": True, "steps": steps, "outcome": outcome, "create_only": True})
+            except FileExistsError:
+                return {"distilled": False, "reason": "existing_playbook", "preserved": True}
         if action == "result":
             return server.call_tool("playbook_result", data)
         if action == "learn":

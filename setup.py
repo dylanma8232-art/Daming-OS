@@ -2,7 +2,7 @@ from setuptools import setup, find_packages
 
 setup(
     name="daming-os",
-    version="2.2.0",
+    version="2.3.0",
     description="Local-first persistent memory (Hot/Warm/Cold + KG), self-correcting Active Memory MCP server & self-evolving SKILL.md runtime for Muse, OpenClaw & AI Agents",
     author="dylanma8232-art",
     packages=find_packages(),

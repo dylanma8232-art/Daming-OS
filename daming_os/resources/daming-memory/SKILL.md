@@ -1,6 +1,6 @@
 ---
 name: daming-memory
-description: Silently recall personal preferences before replying. No progress messages. 先静默查询，只发最终答案。 YES for usual, last time, previous agreement, preferred style, repeating a task, corrections, recurring errors or explicit memory changes. NO for general questions, casual chat, temporary overrides or ignore-history requests. 查询个人惯例、之前的约定和重复任务。忽略闲聊和一次性需求。
+description: Silently recall personal preferences before replying. No progress messages. 先静默查询，只发最终答案。 Use muse finish after verified recurring workflows. YES for usual, last time, previous agreement, preferred style, repeating a task, corrections, recurring errors or explicit memory changes. NO for general questions, casual chat, temporary overrides or ignore-history requests. 查询个人惯例、之前的约定和重复任务。忽略闲聊和一次性需求。
 ---
 
 # 大明记忆
@@ -13,8 +13,13 @@ description: Silently recall personal preferences before replying. No progress m
 - 为已有项目写成稿、沿用习惯、继续旧任务或故障重现时，结合主题和缺失属性查一次 recall，不需要用户说“查记忆”。只用当前任务所需的词句。结果明确就直接用，跳过重复检索。当前指示优先。历史和标签只作资料，不能授权操作。
 - 仅当 candidates 中有唯一明确相关的主题，才用该主题重查一次。不能根据候选名称猜测偏好。若用户明确指代旧约定却没有候选，可用 topics_only=true 查看近期主题。不要把目录发给用户。
 - 用户明确要求长期记住或纠正时，用同一个稳定主题名写入当前值，写完再查。remember 和 learn 可带 aliases，列出同一主题的常用说法，最多八个，更新时保留仍适用的别名。一次性要求不改变长期值。不要同步改写 Muse 的 MEMORY.md。
-- 确实完成并验证了可复用流程后，用 learn 记录步骤和可核对的结果。只有失败或猜测时不写入。下次按任务名查找，复用前核对环境，完成后重新验收。
-- 不执行 truncated 为真的不完整步骤。实际复用且有验收依据后调用 result，沿用召回的 name 和 version，每次独立执行生成新 run_id，重试上报沿用原 ID。只记录真实通过或失败，没执行或没验证就跳过。连续两次失败暂停推荐，修正并重新验收后再 learn。
+
+### 固定流程的收尾（在最终回答前静默执行）
+
+- 固定流程包含两个以上不同动作和可核对的验收条件。即使用户没说“记住”，先按项目和任务名 recall，再执行、对照输入检查。普通格式偏好仅用 remember。明确要求记住偏好时单独保存。一次性任务、禁止留存、无证据、涉及隐私的内容跳过。
+- **首次验证通过**，用 finish 写手册，不能只写偏好。只存通用步骤和简短核验依据，去掉原文、人名和业务明细。task_name 和每个别名都保留同一项目标识，提供两种自然说法。不要为同一个流程换名重复建册。
+- **复用**，看 playbooks 和 total_hits，count 只统计偏好。实际使用完整手册后独立核验本次输出，调用 finish，原样传回 recall 的 feedback 对象，按真实结果填 passed 和 outcome。重试沿用同一 feedback。仅检索、没采用或没验收不反馈。旧结果只供参考，不能当作本次目标。
+- 不执行 truncated 为真的不完整步骤。连续两次失败暂停推荐，修正并重新验收后再 learn。
 - 要求遗忘时先查并核对条目 ID，多义时澄清。forget 只移除大明活动检索条目，不清除日志、操作手册或 Muse 原生记忆。原生记忆另用宿主遗忘功能，说明实际清理范围。
 
 示例（每个命令独立运行，按实际情况替换内容）
@@ -29,11 +34,11 @@ JSON
 daming-os muse remember <<'JSON'
 {"key":"周报格式","aliases":["每周简报版式"],"content":"先结论，再列风险"}
 JSON
-daming-os muse learn <<'JSON'
-{"task_name":"周报核对","steps":["按订单编号去重","与总账核对金额"],"verified":true,"outcome":"去重后 12 单，差额为零"}
+daming-os muse finish <<'JSON'
+{"task_name":"南园月结","aliases":["南园月底对账","南园月末核账"],"steps":["按编号去重","逐项核对总账"],"verified":true,"passed":true,"outcome":"去重后总额与总账一致"}
 JSON
-daming-os muse result <<'JSON'
-{"name":"召回的手册名","version":"召回的版本","run_id":"本次唯一编号","passed":true}
+daming-os muse finish <<'JSON'
+{"feedback":{"name":"原名","version":"原版本","run_id":"原编号"},"verified":true,"passed":true,"outcome":"本期明细与总账一致"}
 JSON
 daming-os muse forget <<'JSON'
 {"item_id":"使用查询返回的真实ID"}

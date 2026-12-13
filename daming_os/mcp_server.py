@@ -359,7 +359,9 @@ class DamingMCPServer:
             task_name, outcome = clean(task_name), clean(outcome)
             steps = [clean(step) for step in steps]
             key_decisions = [clean(str(d)) for d in key_decisions or []]
-            path = self.runtime.playbooks.distill(task_name, steps, outcome=outcome, key_decisions=key_decisions)
+            path = self.runtime.playbooks.distill(
+                task_name, steps, outcome=outcome, key_decisions=key_decisions,
+                create_only=args.get("create_only") is True)
             self.runtime.skills.discover()
             version = register_book(self.runtime, path, aliases)
             return {"distilled": True, "skill": path.parent.name, "path": str(path), "version": version}
