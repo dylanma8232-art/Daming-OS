@@ -132,12 +132,13 @@ class HardenedSQLiteManager:
                     continue
                 if topic_matches(identifier, row["content"]):
                     result.append({"id": row["item_id"], "content": row["content"][:max_chars],
+                                    "truncated": len(row["content"]) > max_chars,
                                    "source": "identifier"})
                 if len(result) >= limit:
                     break
             return result
 
-    def current_preferences(self, query, scope, policy, limit, max_chars, *, topics_only=False, exact=False, only_id=None):
+    def current_preferences(self, query, scope, policy, limit, max_chars, *, topics_only=False, exact=False, only_id=None, search_content=False):
         """Fetch current topics before ranking so historical versions cannot crowd them out."""
         with closing(self._get_connection()) as conn:
             if not conn.execute("SELECT 1 FROM sqlite_master WHERE name='current_preferences'").fetchone():
@@ -154,7 +155,9 @@ class HardenedSQLiteManager:
                 meta = json.loads(row["metadata_json"])
                 if exact and row["topic"] != query:
                     continue
-                if not exact and query is not None and not any(topic_matches(t, query) for t in
+                if search_content and query.casefold() not in row["content"].casefold():
+                    continue
+                if not search_content and not exact and query is not None and not any(topic_matches(t, query) for t in
                                                  [row["topic"], *meta.get("aliases", [])]):
                     continue
                 if scope.session_id and meta.get("session_id") != scope.session_id:
@@ -167,6 +170,7 @@ class HardenedSQLiteManager:
                         matches.append(topic)
                 else:
                     matches.append({"id": row["item_id"], "content": row["content"][:max_chars],
+                                    "truncated": len(row["content"]) > max_chars,
                                     "source": "current_preference"})
                 if len(matches) >= limit:
                     break

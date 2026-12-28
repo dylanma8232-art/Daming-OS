@@ -49,6 +49,9 @@ def _send(conn, data):
 
 
 def _request(path, payload, timeout):
+    # A stopped worker has no endpoint. Avoid a prohibited connect on restricted hosts.
+    if not path.exists():
+        raise FileNotFoundError(path)
     with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as conn:
         conn.settimeout(timeout)
         conn.connect(str(path))

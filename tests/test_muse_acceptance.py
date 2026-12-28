@@ -53,6 +53,8 @@ class SimulatedHost(unittest.TestCase):
         return result.stdout
 
     def personal(self, action, ok=True, **payload):
+        if action != "install-skill" and not (self.home / ".daming/muse-personal").exists():
+            self.personal("install-skill")
         return json.loads(self.invoke(self.cli + ["muse", action], json.dumps(payload), ok=ok))
 
     def test_skill_install_no_host_memory_edits(self):

@@ -133,19 +133,19 @@ class MemoryConsolidator:
         import re
         triplets = []
         # 1. 抽取偏好与关联模式 (e.g., User prefers Python)
-        pref_matches = re.findall(r"([A-Za-z0-9_\u4e00-\u9fff]+)\s*(?:偏好|喜欢|推荐|使用|采用)\s*([A-Za-z0-9_\u4e00-\u9fff]+)", content)
+        pref_matches = re.findall(r"(?<![A-Za-z0-9_一-鿿])([A-Za-z0-9_\u4e00-\u9fff]+)\s*(?:偏好|喜欢|推荐|使用|采用)\s*([A-Za-z0-9_\u4e00-\u9fff]+)", content)
         for src, tgt in pref_matches:
             if len(src) >= 2 and len(tgt) >= 2:
                 triplets.append((src, tgt, "prefers"))
 
         # 2. 抽取依赖与架构关系 (e.g., Daming Agent depends on FastAPI)
-        dep_matches = re.findall(r"([A-Za-z0-9_\u4e00-\u9fff]+)\s*(?:依赖|基于|运行在|部署在)\s*([A-Za-z0-9_\u4e00-\u9fff]+)", content)
+        dep_matches = re.findall(r"(?<![A-Za-z0-9_一-鿿])([A-Za-z0-9_\u4e00-\u9fff]+)\s*(?:依赖|基于|运行在|部署在)\s*([A-Za-z0-9_\u4e00-\u9fff]+)", content)
         for src, tgt in dep_matches:
             if len(src) >= 2 and len(tgt) >= 2:
                 triplets.append((src, tgt, "depends_on"))
 
         # 3. 抽取包含与配置关系 (e.g., Config contains API_KEY)
-        has_matches = re.findall(r"([A-Za-z0-9_\u4e00-\u9fff]+)\s*(?:包含|配置|设置|绑定)\s*([A-Za-z0-9_\u4e00-\u9fff]+)", content)
+        has_matches = re.findall(r"(?<![A-Za-z0-9_一-鿿])([A-Za-z0-9_\u4e00-\u9fff]+)\s*(?:包含|配置|设置|绑定)\s*([A-Za-z0-9_\u4e00-\u9fff]+)", content)
         for src, tgt in has_matches:
             if len(src) >= 2 and len(tgt) >= 2:
                 triplets.append((src, tgt, "configures"))
@@ -191,7 +191,12 @@ class MemoryConsolidator:
             row = conn.execute("SELECT metadata_json FROM items WHERE item_id=?", previous).fetchone()
             if not row:
                 return 0
-            self._supersede(conn, previous[0], json.loads(row[0]), new_item_id)
+            old = json.loads(row[0])
+            if not metadata.get("replace_aliases"):
+                metadata["aliases"] = list(dict.fromkeys(old.get("aliases", []) + metadata.get("aliases", [])))
+                conn.execute("UPDATE items SET metadata_json=? WHERE item_id=?",
+                             (json.dumps(metadata, ensure_ascii=False), new_item_id))
+            self._supersede(conn, previous[0], old, new_item_id)
             return 1
         if not any(cue in lowered for cue in update_cues):
             return 0

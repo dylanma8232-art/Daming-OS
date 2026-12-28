@@ -125,7 +125,7 @@ def _join_cjk_spacing(text):
                   r"|(?<=[a-zA-Z0-9])[ \t]+(?=[\u3400-\u9fff])", "", text)
 
 
-def matching_playbooks(runtime: DamingRuntime, query: str) -> list:
+def matching_playbooks(runtime: DamingRuntime, query: str, limit=1000) -> list:
     """Match the task name, never generic Markdown headings or arbitrary step text."""
     if OPT_OUT.search(query):
         return []
@@ -166,7 +166,7 @@ def matching_playbooks(runtime: DamingRuntime, query: str) -> list:
             if version and actual != version:
                 continue
             matches.append((exact, len(topic), {"name": name, "version": actual,
-                            "truncated": len(body.strip()) > 1000, "body": body.strip()[:1000]}))
+                            "truncated": len(body.strip()) > limit, "body": body.strip()[:limit]}))
     if not matches:
         return []
     matches.sort(key=lambda entry: entry[:2], reverse=True)

@@ -7,6 +7,7 @@ import importlib.util
 import json
 import os
 import re
+import shutil
 import sqlite3
 import sys
 import tempfile
@@ -438,7 +439,7 @@ def manage_approval(workspace: str, action: str, proposal_id: str = "",
     raise ValueError(f"unknown approval action: {action}")
 
 
-def doctor(workspace: str, host_dir: str = "") -> Dict[str, Any]:
+def doctor(workspace: str, host_dir: str = "", *, personal=False) -> Dict[str, Any]:
     """Report the prerequisites for safely attaching Daming OS to a host."""
     root = Path(workspace).resolve()
     config = _load_config(root)
@@ -448,7 +449,7 @@ def doctor(workspace: str, host_dir: str = "") -> Dict[str, Any]:
     layout = MemoryMigrator(str(root)).verify()
     writable = root.exists() and root.is_dir() and os.access(str(root), os.R_OK | os.W_OK | os.X_OK)
     bootstrap = Path(host_dir).resolve() / BOOTSTRAP_NAME if host_dir else None
-    if bootstrap is None:
+    if bootstrap is None and not personal:
         manifest_path = root / ".daming-os" / "install.json"
         if manifest_path.exists():
             try:
@@ -477,6 +478,7 @@ def doctor(workspace: str, host_dir: str = "") -> Dict[str, Any]:
                     and config.get("integration") in INTEGRATIONS
                     and isinstance(config.get("runtime"), dict))
     python_supported = sys.version_info >= (3, 9)
+    from .muse_diagnostics import diagnostics
     smoke_test = _functional_smoke_test(bootstrap if bootstrap_valid else None)
     return {
         "ok": writable and bootstrap_valid and sqlite_fts5 and python_supported
@@ -495,7 +497,8 @@ def doctor(workspace: str, host_dir: str = "") -> Dict[str, Any]:
         "bootstrap_ready": bootstrap_ready,
         "bootstrap_valid": bootstrap_valid,
         "smoke_test": smoke_test,
-        "next_step": "Import 'daming' from daming_bootstrap and call before_turn/after_turn/on_error.",
+        "operations": diagnostics(root, status(str(root))["services"]),
+        "next_step": "Check skill discovery in Muse." if personal else "Import 'daming' from daming_bootstrap and call before_turn/after_turn/on_error.",
     }
 
 
@@ -631,10 +634,13 @@ def status(workspace: str) -> Dict[str, Any]:
 
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Daming OS host-neutral plugin CLI")
+    parser.add_argument("--read-only", action="store_true")
     subparsers = parser.add_subparsers(dest="command", required=True)
 
-    personal = subparsers.add_parser("muse", help="Personal Muse skill and JSON stdin actions")
-    personal.add_argument("action", choices=("install-skill", "install-code-skill", "install-model", "warm", "cool", "model-status", "recall", "remember", "learn", "finish", "repair", "verify", "result", "forget"))
+    personal = subparsers.add_parser("muse", allow_abbrev=False, help="Personal Muse skill and JSON stdin actions")
+    personal.add_argument("action", choices=("catalog", "install-skill", "install-code-skill", "install-model", "warm", "cool", "model-status", "recall", "remember", "learn", "finish", "repair", "verify", "result", "forget"))
+    personal.add_argument("--confirm", action="store_true")
+    personal.add_argument("--read-only", action="store_true", default=argparse.SUPPRESS)
     personal.add_argument("--dir", default="~/.daming/muse-personal")
     personal.add_argument("--skills-dir", help="Override the personal or project skill directory")
 
@@ -686,7 +692,9 @@ def _build_parser() -> argparse.ArgumentParser:
     mcp_cfg_parser.add_argument("--target", choices=("muse", "openclaw", "claude-code", "codex"), default="muse")
     mcp_cfg_parser.add_argument("--dir", default="./.daming", help="Daming OS workspace directory")
 
-    update_parser = subparsers.add_parser("update", help="Check GitHub for newer Daming OS releases and upgrade locally")
+    update_parser = subparsers.add_parser("update", allow_abbrev=False, help="Check GitHub for newer Daming OS releases and upgrade locally")
+    update_parser.add_argument("--confirm", action="store_true")
+    update_parser.add_argument("--read-only", action="store_true", default=argparse.SUPPRESS)
     update_parser.add_argument("--dir", default="./.daming", help="Daming OS workspace directory for update-check cache")
     update_parser.add_argument("--check", action="store_true", help="Only check whether a newer version is available")
     update_parser.add_argument("--force", action="store_true", help="Upgrade even if version check reports up-to-date")
@@ -696,6 +704,8 @@ def _build_parser() -> argparse.ArgumentParser:
 
 def _execute_command(args: argparse.Namespace) -> Dict[str, Any]:
     if args.command == "muse":
+        if args.action in ("install-model", "warm") and not args.confirm:
+            raise ValueError("Model download or worker startup requires --confirm")
         if args.action in ("warm", "cool", "model-status"):
             from .muse_worker import control
             return control(args.action)
@@ -706,12 +716,30 @@ def _execute_command(args: argparse.Namespace) -> Dict[str, Any]:
         if args.action == "install-code-skill":
             return install_skill(args.skills_dir or ".agents/skills", code=True)
         workspace = Path(args.dir).expanduser().resolve()
-        if not _config_path(workspace).exists():
-            init_workspace(str(workspace), "muse")
         if args.action == "install-skill":
+            if not _config_path(workspace).exists():
+                init_workspace(str(workspace), "muse")
             default_dir = "~/workspace/custom-skills" if Path("~/workspace/custom-skills").expanduser().is_dir() else "~/workspace/skills"
-            return {**install_skill(args.skills_dir or default_dir), "workspace": str(workspace)}
-        return run_action(args.action, str(workspace), json.load(sys.stdin))
+            report = doctor(str(workspace), personal=True)
+            if not report["ok"]:
+                raise ValueError(f"doctor failed: {report}")
+            return {**install_skill(args.skills_dir or default_dir, workspace=workspace),
+                    "workspace": str(workspace), "doctor": report, "on_path": shutil.which("daming-os")}
+        if not _config_path(workspace).is_file():
+            raise ValueError(f"No initialized workspace at {workspace}. Check HOME and pass --dir "
+                             "for the existing library or explicitly run muse install-skill")
+        payload = {} if args.action == "catalog" else json.load(sys.stdin)
+        if args.read_only:
+            from .muse_personal import readonly_recall
+            return readonly_recall(workspace, payload)
+        result = run_action(args.action, str(workspace), payload)
+        if args.action in ("recall", "finish"):
+            from .muse_diagnostics import record_call
+            try:
+                record_call(workspace, args.action)
+            except (OSError, sqlite3.Error) as exc:
+                result["usage_warning"] = str(exc)
+        return result
     if args.command == "init":
         return init_workspace(args.dir, args.integration)
     elif args.command == "install":
@@ -745,6 +773,8 @@ def _execute_command(args: argparse.Namespace) -> Dict[str, Any]:
         return generate_mcp_config(args.target, args.dir)
     elif args.command == "update":
         from . import __version__
+        if not (args.check or args.dry_run or args.confirm):
+            raise ValueError("Self-update requires --confirm")
         from .updater import apply_update, check_for_update
         cache_path = str(Path(args.dir).resolve() / ".daming-os" / "update-check.json")
         if args.check:
@@ -762,6 +792,10 @@ def _execute_command(args: argparse.Namespace) -> Dict[str, Any]:
 def main() -> None:
     parser = _build_parser()
     args = parser.parse_args()
+
+    args.read_only = args.read_only or os.getenv("DAMING_READ_ONLY", "").lower() in ("1", "true", "yes")
+    if args.read_only and args.command != "status" and not (args.command == "muse" and args.action == "recall"):
+        parser.exit(2, "Daming read-only mode allows only status and personal preference recall.\n")
 
     if args.command == "mcp":
         if args.project_root and not Path.cwd().resolve().is_relative_to(Path(args.project_root).resolve()):

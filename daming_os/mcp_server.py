@@ -24,9 +24,8 @@ TOOLS: List[Dict[str, Any]] = [
         "name": "memory_recall",
         "description": (
             "Search Daming OS long-term and hot memory across sessions using hybrid "
-            "sparse/vector/knowledge-graph retrieval. Use before complex tasks or "
-            "after context compaction to recover prior decisions, preferences, and fixes. "
-            "In Muse, before recurring work or an implicit reference to prior decisions, query first. "
+            "sparse/vector/knowledge-graph retrieval. In Muse use only for explicit Daming "
+            "requests or explicit reuse of a named playbook. Native memory takes priority. "
             "If candidates are returned, retry once with one clearly relevant exact key. "
             "If still unclear, set topics_only=true "
             "to see up to eight recent preference names and retry with one relevant name."
@@ -59,6 +58,7 @@ TOOLS: List[Dict[str, Any]] = [
             "type": "object",
             "properties": {
                 "content": {"type": "string", "description": "Memory text to persist"},
+                "replace_aliases": {"type": "boolean", "default": False},
                 "aliases": {"type": "array", "items": {"type": "string"}, "description": "Alternate phrases for this preference key"},
                 "key": {"type": "string", "description": "Stable topic for explicit corrections. Reuse to replace only that preference."},
                 "category": {
@@ -195,6 +195,22 @@ TOOLS: List[Dict[str, Any]] = [
 ]
 
 
+def recall_limit(args):
+    value = args.get("max_chars", 2400)
+    if type(value) is not int or not 200 <= value <= 12000:
+        raise ValueError("max_chars must be an integer from 200 to 12000")
+    return value
+
+
+def warn_truncated(reply):
+    if any(item.get("truncated") or "[Content Truncated" in item.get("content", "")
+           for item in reply["memories"] + reply["playbooks"]):
+        reply["truncated"] = True
+        reply["warning"] = ("Incomplete result. Retry recall with max_chars=12000. "
+                            "If still incomplete use get_skill for the full playbook. Do not execute partial steps.")
+    return reply
+
+
 class DamingMCPServer:
     """Stateless JSON-RPC 2.0 dispatcher backed by a DamingRuntime workspace."""
 
@@ -204,6 +220,9 @@ class DamingMCPServer:
         self.default_agent_id = default_agent_id
         self.version = version
         self.runtime = DamingRuntime(workspace)
+        if default_agent_id == "muse-personal":
+            # Topic ranking uses a separate optional encoder. Skip generic hash vectors.
+            self.runtime.adapter.memory.embedding_provider = None
 
     def close(self) -> None:
         self.runtime.close()
@@ -225,7 +244,7 @@ class DamingMCPServer:
             )
             options = QueryOptions(
                 top_k=max(1, min(20, int(args.get("top_k", 5)))),
-                max_chars=max(200, min(12000, int(args.get("max_chars", 2400)))),
+                max_chars=recall_limit(args),
                 scope=scope,
             )
             from .muse_semantic import OPT_OUT
@@ -245,9 +264,10 @@ class DamingMCPServer:
             from .muse_hooks import recall_for_muse, matching_playbooks
             hints = []
             memories = recall_for_muse(self.runtime.adapter.memory, query, options, explicit=True, hints=hints)
-            books = matching_playbooks(self.runtime, query) if not tenant_id else []
-            return {"count": len(memories), "memories": memories,
-                    "playbooks": books, "candidates": [] if memories or books else hints}
+            limit = options.max_chars if "max_chars" in args else 1000
+            books = matching_playbooks(self.runtime, query, limit) if not tenant_id else []
+            return warn_truncated({"count": len(memories), "memories": memories,
+                                   "playbooks": books, "candidates": [] if memories or books else hints})
 
         if name == "memory_store":
             content = str(args.get("content", "")).strip()
@@ -268,9 +288,14 @@ class DamingMCPServer:
                     raise ValueError("key must be a short nonempty preference topic")
                 if not args.get("promote_now", True):
                     raise ValueError("keyed preferences require immediate indexing")
-                metadata.update(category="preference", preference_key=key.strip().casefold(),
+                if type(args.get("replace_aliases", False)) is not bool:
+                    raise ValueError("replace_aliases must be a boolean")
+                metadata.update(category="preference", replace_aliases=args.get("replace_aliases", False), preference_key=key.strip().casefold(),
                                 aliases=aliases_for(args, self.runtime.adapter.memory.policy))
                 content = f"{key.strip()}: {content}"
+            policy = self.runtime.adapter.memory.policy
+            if max(len(content), len(policy.redact(content))) > policy.max_content_chars:
+                raise ValueError(f"Record exceeds {policy.max_content_chars} characters including key and separator. Split before writing.")
             stored = self.runtime.adapter.memory.store(content, metadata=metadata, session_key=session_id, scope=scope)
             promoted = 0
             if bool(args.get("promote_now", True)):

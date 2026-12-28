@@ -2,7 +2,7 @@
 
 # Daming-OS
 
-**Help Muse, OpenClaw, or any AI assistant remember mistakes, get smarter with use, and never forget when you start a new chat.**
+**Local memory and verified playbooks for AI assistants**
 
 <p>
   <a href="README.md"><img alt="Language: 简体中文" src="https://img.shields.io/badge/语言-简体中文-c8521b?style=flat-square"></a>
@@ -30,30 +30,26 @@
 
 ## Overview
 
-- **Remember mistakes and avoid repeating them**<br>
-  The last time your assistant merged two order sheets, it counted some orders twice. Next time, it can check for duplicate order IDs before adding up sales.
-
-- **Keep improving with every task**<br>
-  You work out a meeting recap format together. Once you confirm it works, your assistant can reuse the steps to list decisions, assign each action to an owner, and flag missing deadlines.
-
-- **Remember across conversations and replace outdated preferences with new ones**<br>
-  You used to ask for weekly reports as tables. Tell your assistant, “From now on, give me three bullet points.” Start a new chat next week and ask for the usual report. It can use the new format.
-
-When a recurring task has clear checks, Personal Muse can save the steps after verifying the result. It can report success or failure after reuse. Two consecutive failures pause recommendations for that version. [See the reuse trial](MUSE_R6.md).
-
-When a check reveals a flaw in a playbook, the assistant can report the cause and quarantine that version immediately. MCP’s `get_skill` also blocks access during quarantine. Daming-OS compares the reported replay and control outputs against prior expectations before recommending the revision. The assistant runs the checks. [Repair workflow and live trials](MUSE_R7.md).
+Personal Muse uses Daming for corrections, playbook versions and reuse feedback. Current instructions take priority. Muse native memory is authoritative. Flag conflicts, discard stale results and avoid duplicating routine facts. Use only on explicit Daming requests or explicit reuse of a named playbook. Ordinary tasks skip it. Without invocation there is no injection or capture. Show the target, summary and impact before writes and await confirmation. The reviewer reports both success and failure in the original task thread with the finish receipt or missing consent. For confirmed logic errors, obtain consent and immediately report failure with evidence to quarantine, then repair and verify.
 
 ## Setup
 
-Install this checkout with `python3 -m pip install .` or use the matching wheel.
+Run this block from the source root inside the Muse VM. Requires Python 3.9+, venv, SQLite FTS5, a persistent writable HOME and access to build dependencies. The isolated install works with PEP 668.
 
-- For OpenClaw, run `daming-os mcp-config --target openclaw` and load the generated configuration in your host. For Claude Code or Codex, use `claude-code` or `codex` as the target.
-- Personal Muse runs in its own cloud VM. Run `daming-os muse install-skill` there and check that the host discovers the skill. It runs on demand.
-- Muse Code uses `daming-os init --dir ./.daming --integration muse` and `daming-os mcp-config --target muse --dir ./.daming`. Merge the snippet into settings, keeping one server map and a single hook source. Check /mcp in a new session.
-- MCP distill_playbook requires verified=true, two or more steps and an observed outcome. The caller supplies this evidence.
-- For local multilingual retrieval, install `python3 -m pip install '.[semantic]'`, then run `daming-os muse install-model`. Run `daming-os muse install-code-skill` in a Muse Code project to install recall instructions.
-- On macOS and Linux, run `daming-os muse warm` after model installation to share the local encoder across CLI calls. Check `daming-os muse model-status` or disable reuse with `daming-os muse cool`. The worker exits after 20 idle minutes and reloads on demand.
-- For quiet lookups, follow the [startup instructions](MUSE.md) in the host workspace and test in a new conversation. A [personal Muse trial](MUSE_R5.md) showed proactive recall without progress messages. Behavior depends on the host. See also the [multilingual simulation](MUSE_R4.md).
+```sh
+python3 -m venv "$HOME/.venvs/daming" &&
+"$HOME/.venvs/daming/bin/python" -m pip install --no-deps . &&
+"$HOME/.venvs/daming/bin/daming-os" muse install-skill
+```
+
+Check doctor.ok, workspace, path and on_path. If PATH lacks the command or points to an old install, use the absolute command above or run `source "$HOME/.venvs/daming/bin/activate"`. The installer prefers an existing `~/workspace/custom-skills`, falling back to `~/workspace/skills`. Restart the session, check discovery and run the installed example. Back up before upgrading, reinstall the package and skill, remove startup rules requiring routine lookup or automatic writes, and merge customized skills manually. For existing libraries supply `--dir /absolute/path` at installation and on subsequent calls. The default is `~/.daming/muse-personal` under the current HOME. Ordinary calls reject uninitialized workspaces. Separate clients by workspace. Recalled text enters host context.
+
+- `daming-os muse catalog` lists available playbooks. On misses recall can suggest partial matches. Confirm the project before querying the full task name. Paraphrases and cross-language matches are unreliable without a semantic model. Use `search_content:true` for literal search of up to ten current preference records, excluding cold archives.
+- remember accepts 12000 characters including key and separator. Split longer records across distinct keys and check verified. Aliases merge unless `replace_aliases:true`. Default recall limits are 2400 characters for preferences and 1000 for playbooks. Retry truncated results with `max_chars:12000`. Use `full_playbook:true` for complete playbooks. Never run incomplete steps.
+- forget removes the active item by item_id and its preference Wiki page. Optional `purge_session:true` attempts to remove dedicated session journals and hot files. Check removed and retained. Manage older versions, other logs, playbooks, vectors, backups and native memory separately.
+- Personal CLI runs on demand. Run maintain manually or configure host scheduling. Per workspace, doctor shows storage, maintenance never run and seven-day CLI recall/finish calls including retries and tests. New personal preferences skip hash vectors. Existing files remain.
+- `DAMING_READ_ONLY=1` or global `--read-only` permits only status and current personal preference recall without counting calls. This applies to the CLI. Obtain separate consent for `muse install-model --confirm`, `muse warm --confirm` and `update --confirm`. Install optional semantic dependencies inside the venv with `python -m pip install '.[semantic]'`. Use model-status to inspect and cool to disable reuse.
+- The skill registers in one host. Check side chats and scheduled jobs separately. Muse Code supports `daming-os muse install-code-skill` with [separate project MCP and optional Hooks](MUSE.md). Stop can capture conversations. For OpenClaw, Claude Code and Codex use `daming-os mcp-config --target openclaw`, substituting claude-code or codex. agy remains unverified.
 
 ---
 
@@ -64,8 +60,8 @@ Install this checkout with `python3 -m pip install .` or use the matching wheel.
 | **Active Memory MCP & Hooks** | Zero-dep stdio MCP server (11 tools) + `SessionStart` / `PostToolUse` / `Stop` declarative hooks |
 | **Tiered Memory + Supersede** | Immediate hot-queue recall, SQLite FTS5 + CJK bigram + optional vector search, automatic preference superseding & Glacier archiving |
 | **Code & Knowledge Graph** | Unified `wiki_edges` graph indexing both Markdown wikilinks and Python AST import dependencies |
-| **Self-Evolution & Skill Pruning** | Instant mistake guardrails, multi-step success playbooks (`SKILL.md`), weekly stale-skill archiving |
-| **Safety & Self-Update** | Automatic secret redaction, AST sandbox + one-time OTP approval + atomic rollback, and `daming-os update` |
+| **Self-Evolution & Skill Pruning** | Instant mistake guardrails, multi-step success playbooks (`SKILL.md`), scheduled or manual stale-skill archiving |
+| **Safety & Self-Update** | Automatic secret redaction, AST sandbox + one-time OTP approval + atomic rollback, and `daming-os update --confirm` |
 
 ---
 
@@ -73,7 +69,7 @@ Install this checkout with `python3 -m pip install .` or use the matching wheel.
 
 | Command | Purpose |
 |---|---|
-| `daming-os update [--check]` | Check GitHub releases/tags and self-update local installation |
+| `daming-os update --check` | Check releases. Upgrade separately with `daming-os update --confirm` |
 | `daming-os mcp --dir ./.daming` | Run zero-dependency stdio MCP server |
 | `daming-os mcp-config --target muse --dir ./.daming` | Generate ready-to-paste MCP + Hook config (`muse` / `openclaw` / `claude-code` / `codex`) |
 | `daming-os hook <SessionStart\|UserPromptSubmit\|PostToolUse\|PostToolUseFailure\|Stop> --dir ./.daming` | Execute declarative lifecycle hooks from stdin JSON |

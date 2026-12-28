@@ -20,8 +20,8 @@ def test_actual_skill_directory_when_present(tmp_path):
         text=True, env={**os.environ, "HOME": str(tmp_path)})
     path = Path(json.loads(output)["path"])
     assert path == custom.resolve() / "daming-memory/SKILL.md"
-    assert "静默" in path.read_text()
-    assert not install_skill(custom)["created"]
+    assert "静默" not in path.read_text()
+    assert not install_skill(custom, workspace=json.loads(output)["workspace"])["created"]
     path.write_text("user changes")
     with pytest.raises(ValueError):
         install_skill(custom)
